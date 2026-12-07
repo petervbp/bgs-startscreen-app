@@ -1,5 +1,12 @@
-<!doctype html>
+<!DOCTYPE html>
+<html lang="de">
+<head>
 <meta charset="utf-8">
 <title>Startscreen</title>
-<script>location.replace("startscreen.html" + location.search);</script>
-<a href="startscreen.html">Zum Startscreen</a>
+<!-- leitet die kurze Webadresse auf die App weiter; der Klassen-Link (hinter #) bleibt erhalten -->
+<script>location.replace("startscreen.html" + location.search + location.hash);</script>
+</head>
+<body>
+<p><a href="startscreen.html">Zum Startscreen</a></p>
+</body>
+</html>

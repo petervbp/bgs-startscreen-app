@@ -246,7 +246,6 @@ html[data-sitzplatz="stamm"] .ast::after {
 .abschnitt { background: #fff; border: 1px solid #e1e4ef; border-radius: 16px; padding: 18px 20px; }
 .abschnitt h3 { margin: 0 0 4px; font-size: 19px; }
 .abschnitt .klein { font-size: 14px; color: #5d6380; margin: 0 0 12px; line-height: 1.4; }
-.abschnitt.breit { grid-column: 1 / -1; }
 textarea#namen-feld {
   width: 100%; height: 300px; font-size: 18px; font-family: var(--schrift); line-height: 1.5;
   border: 1px solid #cdd2e3; border-radius: 10px; padding: 10px 12px; resize: vertical;
@@ -265,9 +264,6 @@ textarea#namen-feld {
 .wahl input[type=radio], .wahl input[type=checkbox] { width: 24px; height: 24px; }
 input[type=text], select { font-size: 18px; padding: 10px 12px; border: 1px solid #cdd2e3; border-radius: 10px; width: 100%; font-family: var(--schrift); }
 input[type=range] { flex: 1; min-width: 160px; height: 32px; }
-.status { font-size: 15px; padding: 10px 12px; border-radius: 10px; background: #eef0f6; line-height: 1.4; }
-.status.gut { background: #e3f6e1; color: #1f5c1c; }
-.status.warn { background: #fff2d9; color: #7a4d00; }
 .warnung-text { color: #5d6380; font-size: 14px; margin-top: 6px; min-height: 1em; }
 #meldung {
   position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 30;
@@ -331,6 +327,7 @@ input[type=range] { flex: 1; min-width: 160px; height: 32px; }
         <p class="klein">Ein Name pro Zeile. So viele Namen, so viele <span class="t-mehrzahl">Eulen</span>.</p>
         <textarea id="namen-feld" spellcheck="false"></textarea>
         <div class="warnung-text" id="namen-warnung"></div>
+        <p class="klein" id="link-status" hidden></p>
         <div class="zeile">
           <button class="knopf" id="knopf-namen-laden">Namen aus Datei laden…</button>
           <button class="knopf" id="knopf-namen-sichern">Namen als Datei speichern</button>
@@ -371,28 +368,10 @@ input[type=range] { flex: 1; min-width: 160px; height: 32px; }
         </div>
       </section>
 
-      <section class="abschnitt breit">
-        <h3>Speicherort</h3>
-        <p class="klein">
-          Die Einstellungen liegen im Browser. Zusätzlich kann der Startscreen sie im eigenen Ordner
-          als <b>einstellungen.md</b> und <b>Namensliste/namensliste.md</b> ablegen, z. B. auf dem Google Drive. So gehen sie nicht verloren,
-          wenn der Browser-Speicher gelöscht wird.
-        </p>
-        <div class="status" id="ordner-status"></div>
-        <div class="zeile">
-          <button class="knopf" id="knopf-ordner">Ordner verbinden…</button>
-          <button class="knopf" id="knopf-ordner-erneuern" hidden>Zugriff erneuern</button>
-          <button class="knopf" id="knopf-ordner-trennen" hidden>Verbindung trennen</button>
-          <button class="knopf" id="knopf-md-laden">einstellungen.md laden…</button>
-          <button class="knopf" id="knopf-md-sichern">einstellungen.md speichern</button>
-          <input type="file" id="datei-md" accept=".md,text/markdown,text/plain" hidden>
-        </div>
-      </section>
-
     </div>
     <footer>
-      <!-- Bei jeder Änderung an der App oder den Themenpaketen Nummer und Datum hochzählen -->
-      <span id="version">Version 1.0 · 07.12.2026</span>
+      <!-- Nummer und Datum zählt werkzeuge/veroeffentlichen.ps1 hoch; Schreibweise so lassen -->
+      <span id="version">Version 2.0 · 07.12.2026</span>
       <button class="knopf" id="knopf-abbrechen">Abbrechen</button>
       <button class="knopf haupt" id="knopf-speichern">Speichern und schließen</button>
     </footer>
@@ -499,41 +478,8 @@ function skriptLaden(src) {
 }
 
 /* =====================================================================
-   einstellungen.md / Namensliste
+   Namensliste als Datei
    ===================================================================== */
-function mdErzeugen(e) {
-  return `# Startscreen – Einstellungen
-
-Diese Datei wird vom Startscreen gelesen und beim Speichern überschrieben.
-Man kann sie auch von Hand ändern. Die Namen der Kinder stehen in \`Namensliste/namensliste.md\`.
-
-- Klassenname: ${e.klassenname}
-- Tier: ${e.tier}
-- Sitzordnung: ${e.sitzordnung === "fest" ? "fest" : "jeden Tag neu"}
-- Ton: ${e.ton ? "an" : "aus"}
-- Lautstärke: ${e.lautstaerke}
-
-## Erlaubte Werte
-
-Sitzordnung = "fest" (Reihenfolge wie in der Namensliste) oder "jeden Tag neu" (täglich neu gemischt).
-Ton = "an" oder "aus". Lautstärke = 0 bis 100.
-`;
-}
-function mdLesen(text) {
-  const e = {};
-  for (const zeile of text.split(/\r?\n/)) {
-    const m = zeile.match(/^\s*[-*]\s*([^:]+?)\s*:\s*(.*?)\s*$/);
-    if (!m) continue;
-    const k = m[1].toLowerCase(), v = m[2];
-    if (k === "klassenname") e.klassenname = v;
-    else if (k === "tier" && /^[a-z0-9_-]+$/i.test(v)) e.tier = v.toLowerCase();
-    else if (k === "sitzordnung") e.sitzordnung = /fest/i.test(v) ? "fest" : "taeglich";
-    else if (k === "ton") e.ton = !/aus|nein|0/i.test(v);
-    else if (k === "lautstärke" || k === "lautstaerke") { const n = parseInt(v, 10); if (!isNaN(n)) e.lautstaerke = Math.max(0, Math.min(100, n)); }
-  }
-  return e;
-}
-const NAMENSLISTE = "Namensliste/namensliste.md";   // relativ zum verbundenen Ordner
 function namenMdErzeugen(namen) {
   return `# Namensliste
 
@@ -546,89 +492,108 @@ ${namen.map((n) => "- " + n).join("\n")}
 }
 
 /* =====================================================================
-   Ordner-Zugriff (File System Access API, Chrome/Edge am PC)
+   Klassen-Link: …/startscreen.html#klasse=eule&schluessel=…
+   Die Namensliste der Klasse liegt verschlüsselt unter namen/<klasse>.txt
+   (erzeugt von werkzeuge/veroeffentlichen.ps1). Der Schlüssel steht nur hinter
+   dem "#"; diesen Teil schickt der Browser nie an den Server.
    ===================================================================== */
-const ordner = {
-  moeglich: typeof window.showDirectoryPicker === "function",
-  handle: null,
-  zustand: "keiner",   // keiner | verbunden | erneuern
-  db() {
-    return new Promise((ok, fehler) => {
-      const r = indexedDB.open("startscreen", 1);
-      r.onupgradeneeded = () => r.result.createObjectStore("kv");
-      r.onsuccess = () => ok(r.result); r.onerror = () => fehler(r.error);
-    });
-  },
-  async merken(h) {
-    const db = await this.db();
-    await new Promise((ok) => { const t = db.transaction("kv", "readwrite"); h ? t.objectStore("kv").put(h, "ordner") : t.objectStore("kv").delete("ordner"); t.oncomplete = ok; t.onerror = ok; });
-  },
-  async holen() {
-    try {
-      const db = await this.db();
-      return await new Promise((ok) => { const r = db.transaction("kv").objectStore("kv").get("ordner"); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); });
-    } catch { return null; }
-  },
-  async start() {
-    if (!this.moeglich) return;
-    this.handle = await this.holen();
-    if (!this.handle) return;
-    const erlaubt = await this.handle.queryPermission({ mode: "readwrite" });
-    this.zustand = erlaubt === "granted" ? "verbunden" : "erneuern";
-    if (this.zustand === "verbunden") await this.einlesen();
-  },
-  async verbinden() {
-    try {
-      const h = await window.showDirectoryPicker({ id: "startscreen", mode: "readwrite" });
-      this.handle = h; await this.merken(h); this.zustand = "verbunden";
-      const gefunden = await this.einlesen();
-      if (!gefunden) await this.speichern();   // leerer Ordner: aktuellen Stand hineinschreiben
-      return true;
-    } catch (e) { if (e.name !== "AbortError") meldung("Ordner konnte nicht verbunden werden."); return false; }
-  },
-  async erneuern() {
-    if (!this.handle) return false;
-    const r = await this.handle.requestPermission({ mode: "readwrite" });
-    this.zustand = r === "granted" ? "verbunden" : "erneuern";
-    if (this.zustand === "verbunden") await this.einlesen();
-    return this.zustand === "verbunden";
-  },
-  async trennen() { this.handle = null; this.zustand = "keiner"; await this.merken(null); },
-  // Pfade dürfen Unterordner enthalten, z. B. "Namensliste/namensliste.md"
-  async dateiHandle(pfad, anlegen) {
-    const teile = pfad.split("/"); let dir = this.handle;
-    for (const t of teile.slice(0, -1)) dir = await dir.getDirectoryHandle(t, { create: anlegen });
-    return dir.getFileHandle(teile[teile.length - 1], { create: anlegen });
-  },
-  async dateiText(pfad) {
-    try { const fh = await this.dateiHandle(pfad, false); return await (await fh.getFile()).text(); }
-    catch { return null; }
-  },
-  async dateiSchreiben(pfad, inhalt) {
-    const fh = await this.dateiHandle(pfad, true);
-    const w = await fh.createWritable(); await w.write(inhalt); await w.close();
-  },
-  // Liest einstellungen.md und die Namensliste aus dem Ordner. Gibt true zurück, wenn etwas gefunden wurde.
-  async einlesen() {
-    if (this.zustand !== "verbunden") return false;
-    const md = await this.dateiText("einstellungen.md");
-    const txt = await this.dateiText(NAMENSLISTE);
-    if (md === null && txt === null) return false;
-    const neu = Object.assign({}, einst);
-    if (md !== null) Object.assign(neu, mdLesen(md));
-    if (txt !== null) neu.namen = namenAusText(txt);
-    einstellungenUebernehmen(neu, false);
-    return true;
-  },
-  async speichern() {
-    if (this.zustand !== "verbunden") return false;
-    try {
-      await this.dateiSchreiben("einstellungen.md", mdErzeugen(einst));
-      await this.dateiSchreiben(NAMENSLISTE, namenMdErzeugen(einst.namen));
-      return true;
-    } catch { meldung("Speichern im Ordner fehlgeschlagen."); return false; }
-  },
-};
+const SPEICHER_LINK = "startscreen.klassenlink";   // { klasse, schluessel, stand }
+let linkFehler = "";
+
+function klassenLinkUebernehmen() {
+  const teile = new URLSearchParams(location.hash.slice(1));
+  const klasse = teile.get("klasse"), schluessel = teile.get("schluessel");
+  if (!schluessel || !THEMEN.some((t) => t.id === klasse)) return;
+  const alt = lesen(SPEICHER_LINK);
+  if (alt && alt.klasse === klasse && alt.schluessel === schluessel) return;
+  schreiben(SPEICHER_LINK, { klasse, schluessel });   // ohne "stand": Liste wird geholt
+  einst.tier = klasse;
+  if (!alt || alt.klasse !== klasse) einst.klassenname = "";
+  schreiben(SPEICHER_EINST, einst);
+}
+
+const ausBase64 = (t) => Uint8Array.from(atob(t.replace(/-/g, "+").replace(/_/g, "/")), (z) => z.charCodeAt(0));
+
+// Aufbau der Datei: 16 Byte Startwert, AES-CBC-Inhalt, 32 Byte Siegel (HMAC)
+async function listeEntschluesseln(paket, schluessel) {
+  const hmac = { name: "HMAC", hash: "SHA-256" };
+  const haupt = await crypto.subtle.importKey("raw", ausBase64(schluessel), hmac, false, ["sign"]);
+  const ableiten = (zweck) => crypto.subtle.sign("HMAC", haupt, new TextEncoder().encode(zweck));
+  const daten = ausBase64(paket);
+  const siegelSchluessel = await crypto.subtle.importKey("raw", await ableiten("siegel"), hmac, false, ["verify"]);
+  const echt = await crypto.subtle.verify("HMAC", siegelSchluessel, daten.slice(-32), daten.slice(0, -32));
+  if (!echt) throw new Error("Schlüssel passt nicht");
+  const aes = await crypto.subtle.importKey("raw", await ableiten("inhalt"), "AES-CBC", false, ["decrypt"]);
+  const klar = await crypto.subtle.decrypt({ name: "AES-CBC", iv: daten.slice(0, 16) }, aes, daten.slice(16, -32));
+  return JSON.parse(new TextDecoder().decode(klar));
+}
+
+// Holt die veröffentlichte Liste. Nur eine geänderte Liste überschreibt die Namen,
+// von Hand eingetragene Änderungen bleiben sonst erhalten.
+async function klassenListeHolen() {
+  const link = lesen(SPEICHER_LINK);
+  if (!link || !location.protocol.startsWith("http")) return;
+  let paket;
+  try {
+    const antwort = await fetch(`namen/${link.klasse}.txt`);
+    if (!antwort.ok) return;
+    paket = (await antwort.text()).trim();
+  } catch { return; }                       // ohne Netz bleiben die gespeicherten Namen
+  if (paket === link.stand) return;
+  try {
+    const liste = await listeEntschluesseln(paket, link.schluessel);
+    einstellungenUebernehmen(Object.assign({}, einst, {
+      namen: liste.namen,
+      klassenname: einst.klassenname || liste.klassenname,
+    }));
+    schreiben(SPEICHER_LINK, Object.assign(link, { stand: paket }));
+    linkFehler = "";
+  } catch {
+    linkFehler = "Der Klassen-Link passt nicht zur Namensliste. Bitte einen neuen Link holen.";
+    meldung(linkFehler);
+  }
+  kopfAktualisieren();
+}
+
+function linkStatusZeigen() {
+  const link = lesen(SPEICHER_LINK), s = $("#link-status");
+  s.hidden = !link;
+  s.style.color = linkFehler ? "#b3261e" : "";
+  if (link) s.textContent = linkFehler ||
+    "Die Namen kommen über den Klassen-Link. Eigene Änderungen bleiben, bis eine neue Liste veröffentlicht wird.";
+}
+
+/* =====================================================================
+   Ohne Internet starten und neue Versionen holen (nur über die Webadresse)
+   ===================================================================== */
+const OFFLINE_SPEICHER = "startscreen-v1";          // gleicher Name wie in sw.js
+
+async function fuerOfflineSpeichern() {
+  if (!window.caches || !location.protocol.startsWith("http")) return;
+  const eigene = [thema.sounds ? Object.values(thema.sounds).flat() : [], Object.values(bilder.zustaende),
+    bilder.aktivitaeten.map((a) => a.bild), bilder.weihnacht || []].flat();
+  const dateien = ["startscreen.html", ...["thema.js", "bilder.js", ...eigene].map((d) => `themen/${thema.id}/${d}`)];
+  const link = lesen(SPEICHER_LINK);
+  if (link) dateien.push(`namen/${link.klasse}.txt`);
+  const speicher = await caches.open(OFFLINE_SPEICHER);
+  for (const datei of dateien) { try { await speicher.add(datei); } catch {} }
+}
+
+// Lädt neu, wenn eine andere Version online ist. Nie, solange heute schon jemand wach ist.
+const PRUEF_ABSTAND = 10 * 60 * 1000;
+let zuletztGeprueft = Date.now();
+async function nachUpdateSehen() {
+  if (!location.protocol.startsWith("http") || Date.now() - zuletztGeprueft < PRUEF_ABSTAND) return;
+  const stoert = () => tag.reihenfolge.length > 0 || $("#einstellungen").classList.contains("offen");
+  if (stoert()) return;
+  try {
+    const antwort = await fetch("startscreen.html", { cache: "no-store" });
+    const online = antwort.ok && (await antwort.text()).match(/<span id="version">([^<]*)<\/span>/);
+    if (!online) return;
+    zuletztGeprueft = Date.now();
+    if (online[1] !== $("#version").textContent && !stoert()) location.reload();
+  } catch {}                                // noch kein Netz: beim nächsten Mal wieder
+}
 
 /* =====================================================================
    Töne
@@ -1101,20 +1066,19 @@ function feiern() {
 function kopfAktualisieren() {
   $("#gruss").textContent = einst.klassenname ? `Guten Morgen, ${einst.klassenname}!` : "Guten Morgen!";
   $("#datum").textContent = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
-  $("#zahnrad").classList.toggle("warnung", ordner.zustand === "erneuern");
+  $("#zahnrad").classList.toggle("warnung", !!linkFehler);
 }
 
 /* =====================================================================
    Einstellungen übernehmen
    ===================================================================== */
-function einstellungenUebernehmen(neu, inOrdnerSpeichern = true) {
+function einstellungenUebernehmen(neu) {
   const tierGeaendert = thema && neu.tier !== einst.tier;
   // doppelte Namen eindeutig machen (für den Tagesstand)
   const gesehen = {};
   neu.namen = neu.namen.map((n) => { gesehen[n] = (gesehen[n] || 0) + 1; return gesehen[n] > 1 ? `${n} (${gesehen[n]})` : n; });
   einst = neu;
   schreiben(SPEICHER_EINST, einst);
-  if (inOrdnerSpeichern) ordner.speichern();
   if (tierGeaendert) { location.reload(); return; }
   if (thema) { kopfAktualisieren(); figurenAufbauen(); }
 }
@@ -1141,7 +1105,7 @@ document.addEventListener("keydown", (e) => {
 /* =====================================================================
    Einstellungs-Fenster
    ===================================================================== */
-// Tier-Auswahl füllen (unbekanntes Tier aus einstellungen.md trotzdem anzeigen)
+// Tier-Auswahl füllen (ein unbekanntes gespeichertes Tier trotzdem anzeigen)
 function tierAuswahlFuellen() {
   const liste = THEMEN.some((t) => t.id === einst.tier) ? THEMEN : THEMEN.concat({ id: einst.tier, name: einst.tier });
   $("#feld-tier").innerHTML = liste.map((t) => `<option value="${t.id}">${t.name}</option>`).join("");
@@ -1155,7 +1119,7 @@ function panelOeffnen() {
   document.querySelectorAll("input[name=sitzordnung]").forEach((r) => (r.checked = r.value === einst.sitzordnung));
   $("#feld-ton").checked = einst.ton;
   $("#feld-lautstaerke").value = einst.lautstaerke;
-  namenPruefen(); ordnerStatusZeigen();
+  namenPruefen(); linkStatusZeigen();
   $("#einstellungen").classList.add("offen");
 }
 function panelSchliessen() { $("#einstellungen").classList.remove("offen"); }
@@ -1199,7 +1163,7 @@ function letzteSchlafenLegen() {
 }
 $("#gruss-box").addEventListener("pointerdown", (e) => { e.preventDefault(); letzteSchlafenLegen(); });
 
-$("#knopf-speichern").addEventListener("click", () => { einstellungenUebernehmen(formularLesen()); panelSchliessen(); meldung(ordner.zustand === "verbunden" ? "Gespeichert (auch im Ordner)." : "Gespeichert."); });
+$("#knopf-speichern").addEventListener("click", () => { einstellungenUebernehmen(formularLesen()); panelSchliessen(); meldung("Gespeichert."); });
 $("#knopf-abbrechen").addEventListener("click", panelSchliessen);
 $("#knopf-vollbild").addEventListener("click", () => {
   if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
@@ -1218,52 +1182,11 @@ $("#datei-namen").addEventListener("change", async (e) => {
 });
 $("#knopf-namen-sichern").addEventListener("click", () => dateiHerunterladen("namensliste.md", namenMdErzeugen(namenAusText($("#namen-feld").value))));
 
-// einstellungen.md laden/speichern als Datei
-$("#knopf-md-laden").addEventListener("click", () => $("#datei-md").click());
-$("#datei-md").addEventListener("change", async (e) => {
-  const f = e.target.files[0]; if (!f) return;
-  const neu = Object.assign(formularLesen(), mdLesen(await f.text()));
-  $("#feld-klasse").value = neu.klassenname;
-  $("#feld-tier").value = neu.tier;
-  document.querySelectorAll("input[name=sitzordnung]").forEach((r) => (r.checked = r.value === neu.sitzordnung));
-  $("#feld-ton").checked = neu.ton; $("#feld-lautstaerke").value = neu.lautstaerke;
-  e.target.value = ""; meldung("Einstellungen geladen – zum Übernehmen „Speichern“ drücken.");
-});
-$("#knopf-md-sichern").addEventListener("click", () => dateiHerunterladen("einstellungen.md", mdErzeugen(formularLesen())));
-
-// Ordner
-function ordnerStatusZeigen() {
-  const s = $("#ordner-status");
-  $("#knopf-ordner").hidden = !ordner.moeglich;
-  $("#knopf-ordner").textContent = ordner.handle ? "Anderen Ordner wählen…" : "Ordner verbinden…";
-  $("#knopf-ordner-erneuern").hidden = ordner.zustand !== "erneuern";
-  $("#knopf-ordner-trennen").hidden = !ordner.handle;
-  s.className = "status";
-  if (!ordner.moeglich) {
-    s.classList.add("warn");
-    s.textContent = "Dieser Browser kann nicht direkt in einen Ordner speichern (geht nur mit Chrome oder Edge am PC). Nutze die Knöpfe zum Laden und Speichern der Dateien.";
-  } else if (ordner.zustand === "verbunden") {
-    s.classList.add("gut");
-    s.textContent = `Verbunden mit Ordner „${ordner.handle.name}“. Beim Speichern werden einstellungen.md und Namensliste/namensliste.md dort aktualisiert.`;
-  } else if (ordner.zustand === "erneuern") {
-    s.classList.add("warn");
-    s.textContent = `Der Browser braucht eine neue Erlaubnis für den Ordner „${ordner.handle.name}“. Bitte „Zugriff erneuern“ drücken.`;
-  } else {
-    s.textContent = "Kein Ordner verbunden. Tipp: den Ordner wählen, in dem diese Datei liegt.";
-  }
-}
-$("#knopf-ordner").addEventListener("click", async () => {
-  if (await ordner.verbinden()) { panelOeffnen(); meldung("Ordner verbunden."); }
-});
-$("#knopf-ordner-erneuern").addEventListener("click", async () => {
-  if (await ordner.erneuern()) { panelOeffnen(); kopfAktualisieren(); meldung("Zugriff erneuert, Dateien gelesen."); }
-});
-$("#knopf-ordner-trennen").addEventListener("click", async () => { await ordner.trennen(); ordnerStatusZeigen(); kopfAktualisieren(); });
-
 /* =====================================================================
    Start
    ===================================================================== */
 async function start() {
+  klassenLinkUebernehmen();
   try {
     await skriptLaden(`themen/${einst.tier}/thema.js`);
     await skriptLaden(`themen/${einst.tier}/bilder.js`);
@@ -1284,12 +1207,16 @@ async function start() {
   kopfAktualisieren();
   figurenAufbauen();
 
-  await ordner.start();      // liest ggf. einstellungen.md und die Namensliste aus dem verbundenen Ordner
-  kopfAktualisieren();
+  if (location.protocol.startsWith("http") && navigator.serviceWorker) navigator.serviceWorker.register("sw.js").catch(() => {});
+  klassenListeHolen().then(fuerOfflineSpeichern);
+  window.addEventListener("hashchange", () => location.reload());   // anderer Klassen-Link im selben Fenster
 
   window.addEventListener("resize", anordnen);
   // Um Mitternacht (bzw. beim nächsten Blick danach) neuer Tag: alle schlafen wieder
-  setInterval(() => { if (tagPruefen()) { warSchonAlleWach = false; kopfAktualisieren(); figurenAufbauen(); } }, 30000);
+  setInterval(() => {
+    if (tagPruefen()) { warSchonAlleWach = false; kopfAktualisieren(); figurenAufbauen(); }
+    nachUpdateSehen();
+  }, 30000);
 }
 start();
 </script>
