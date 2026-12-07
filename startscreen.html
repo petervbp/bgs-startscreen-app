@@ -1,0 +1,1297 @@
+<!doctype html>
+<html lang="de">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no">
+<title>Startscreen</title>
+<style>
+@property --p { syntax: '<number>'; inherits: true; initial-value: 0; }
+
+:root {
+  --zelle: 200px;
+  --schrift: "Segoe UI", system-ui, -apple-system, Roboto, Arial, sans-serif;
+  --gruen: #8fdc8a;
+  --gruen-dunkel: #2f7a2c;
+}
+* { box-sizing: border-box; }
+html, body {
+  margin: 0; height: 100%; overflow: hidden;
+  font-family: var(--schrift);
+  background: #0b1535;
+  -webkit-user-select: none; user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+button { font-family: inherit; }
+
+/* ---------- Szene ---------- */
+#szene { position: fixed; inset: 0; --p: 0; transition: --p 2.2s ease-in-out; overflow: hidden; }
+.himmel { position: absolute; inset: 0; }
+.himmel.nacht { background: linear-gradient(180deg, var(--hn1), var(--hn2)); }
+.himmel.tag { background: linear-gradient(180deg, var(--ht1), var(--ht2)); opacity: var(--p); }
+.sterne { position: absolute; inset: 0 0 35% 0; opacity: calc(1 - var(--p) * 1.3); }
+.stern { position: absolute; border-radius: 50%; background: #fff; animation: funkeln 3s ease-in-out infinite; }
+@keyframes funkeln { 0%,100% { opacity: .9 } 50% { opacity: .3 } }
+.mond {
+  position: absolute; right: 9%; top: calc(8% + var(--p) * 30%);
+  width: 9vmin; height: 9vmin; border-radius: 50%;
+  background: radial-gradient(circle at 35% 35%, #fffbe6, #f3e7b3);
+  box-shadow: 0 0 40px 10px rgba(255, 245, 200, .25);
+  opacity: calc(1 - var(--p) * 1.6);
+}
+.sonne {
+  position: absolute; left: 12%; width: 16vmin; height: 16vmin; border-radius: 50%;
+  top: calc(78% - var(--p) * 68%);
+  background: radial-gradient(circle, #fff6c2 0%, #ffd34d 55%, #ffb627 100%);
+  box-shadow: 0 0 80px 30px rgba(255, 200, 80, calc(var(--p) * .6));
+  opacity: calc(var(--p) * 1.5);
+}
+.landschaft { position: absolute; left: 0; right: 0; bottom: 0; height: 32%; }
+.landschaft svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+.landschaft .tag { opacity: var(--p); }
+
+/* ---------- Kopfzeile ---------- */
+#kopf {
+  position: fixed; left: 0; right: 0; top: 0; height: 96px;
+  display: flex; align-items: center; justify-content: center; padding: 0 24px; z-index: 5;
+}
+.pille {
+  background: rgba(255,255,255,.92); color: #1d2340; border-radius: 999px;
+  padding: 10px 24px; box-shadow: 0 4px 14px rgba(0,0,0,.18);
+}
+#gruss { font-size: 30px; font-weight: 800; }
+#datum { font-size: 18px; font-weight: 600; opacity: .7; margin-top: 2px; }
+#gruss-box { display: flex; flex-direction: column; align-items: center; text-align: center; line-height: 1.15; padding: 10px 36px; border-radius: 28px; cursor: pointer; touch-action: none; transition: transform .12s; }
+#gruss-box:active { transform: scale(.97); }
+#zaehler {
+  position: fixed; left: 50%; bottom: 16px; transform: translateX(-50%); z-index: 5;
+  font-size: 26px; font-weight: 800; display: flex; align-items: center; gap: 12px; white-space: nowrap;
+}
+#zaehler .balken { width: 160px; height: 14px; border-radius: 7px; background: #e3e6f0; overflow: hidden; }
+#zaehler .fuellung { height: 100%; width: 0; background: var(--gruen); transition: width .6s ease; }
+#zahnrad {
+  width: 64px; height: 64px; border-radius: 50%; border: none; cursor: pointer;
+  position: absolute; right: 24px; top: 16px;
+  background: rgba(255,255,255,.18); color: #fff; display: grid; place-items: center;
+  touch-action: none; flex: none;
+}
+#zahnrad svg.icon { width: 34px; height: 34px; opacity: .75; }
+#zahnrad svg.ring { position: absolute; inset: -4px; width: 72px; height: 72px; transform: rotate(-90deg); pointer-events: none; }
+#zahnrad svg.ring circle { fill: none; stroke: #fff; stroke-width: 5; stroke-dasharray: 214; stroke-dashoffset: 214; stroke-linecap: round; }
+#zahnrad.halten svg.ring circle { stroke-dashoffset: 0; transition: stroke-dashoffset 2s linear; }
+#zahnrad .punkt { position: absolute; top: 4px; right: 4px; width: 14px; height: 14px; border-radius: 50%; background: #ffb020; border: 2px solid #fff; display: none; }
+#zahnrad.warnung .punkt { display: block; }
+#hinweis-halten {
+  position: fixed; top: 104px; right: 20px; z-index: 6; font-size: 16px; font-weight: 600;
+  opacity: 0; transition: opacity .3s; pointer-events: none;
+}
+#hinweis-halten.sichtbar { opacity: 1; }
+
+/* ---------- Bühne mit den Figuren ---------- */
+#buehne {
+  position: fixed; left: 0; right: 0; top: 96px; bottom: 76px; z-index: 2;
+  display: flex; align-items: center; justify-content: center;
+  touch-action: none; padding: 8px 16px 16px;
+}
+#reihen { position: relative; }
+.platz {
+  width: var(--zelle); height: calc(var(--zelle) * 1.32);
+  background: none; border: none; padding: 0; margin: 0; cursor: pointer;
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-end;
+  position: absolute; touch-action: none; outline: none;
+}
+.figur { position: relative; width: calc(var(--zelle) * .84); aspect-ratio: 1; z-index: 2; margin-bottom: calc(var(--zelle) * -.07); }
+.figur-innen { position: absolute; inset: 0; transform-origin: 50% 100%; }
+.figur img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: contain;
+  opacity: 0; transition: opacity .16s ease; pointer-events: none;
+  filter: drop-shadow(0 4px 6px rgba(0,0,0,.25));
+  -webkit-user-drag: none;
+}
+.platz[data-z="schlaeft"] .b-schlaeft,
+.platz[data-z="wackelt"]  .b-schlaeft,
+.platz[data-z="gaehnt"]   .b-gaehnt,
+.platz[data-z="wach"]     .b-wach,
+.platz[data-z="aktiv"]    .b-aktiv { opacity: 1; }
+.platz[data-z="schlaeft"] .figur img { filter: drop-shadow(0 4px 6px rgba(0,0,0,.25)) brightness(.9) saturate(.9); }
+/* Aktivitätsbilder enthalten oft Zubehör, dadurch wirkt die Eule kleiner: etwas größer zeigen */
+.figur img.b-aktiv { transform: scale(1.16); transform-origin: 50% 96%; }
+
+.platz[data-z="schlaeft"] .figur-innen { animation: atmen 3.6s ease-in-out infinite; animation-delay: var(--v, 0s); }
+@keyframes atmen { 0%,100% { transform: scale(1, 1); } 50% { transform: scale(1.03, .965); } }
+.platz[data-z="wackelt"] .figur-innen { animation: wackeln .28s ease-in-out; }
+@keyframes wackeln { 0%,100% { transform: rotate(0) } 25% { transform: rotate(-7deg) } 75% { transform: rotate(7deg) } }
+.platz[data-z="gaehnt"] .figur-innen { animation: strecken .8s ease-in-out forwards; }
+@keyframes strecken { 0% { transform: scale(1,1) } 45% { transform: scale(.95, 1.09) } 100% { transform: scale(1, 1.02) } }
+.platz[data-z="wach"] .figur-innen { animation: huepfen .4s ease-out; }
+@keyframes huepfen { 0%,100% { transform: translateY(0) } 45% { transform: translateY(-14%) } }
+.platz.neu[data-z="aktiv"] .figur-innen { animation: ploppen .5s cubic-bezier(.3,1.6,.5,1); }
+@keyframes ploppen { 0% { transform: scale(.35) } 100% { transform: scale(1) } }
+.platz.feier .figur-innen { animation: jubeln .6s ease-in-out 2; animation-delay: var(--w, 0s); }
+@keyframes jubeln { 0%,100% { transform: translateY(0) } 40% { transform: translateY(-12%) rotate(-4deg) } }
+
+.zzz { position: absolute; left: var(--zzz-links, 62%); top: var(--zzz-oben, 4%); width: 40%; height: 40%; pointer-events: none; }
+.zzz span {
+  position: absolute; left: 0; bottom: 0; font-weight: 900; color: #e6efff;
+  text-shadow: 0 0 8px rgba(140,180,255,.95), 0 2px 3px rgba(0,0,0,.4); opacity: 0;
+  font-size: calc(var(--zelle) * .15);
+  animation: zzz 3.6s linear infinite; animation-delay: calc(var(--v, 0s) + var(--d));
+}
+.platz:not([data-z="schlaeft"]) .zzz { display: none; }
+@keyframes zzz {
+  0% { transform: translate(0, 0) scale(.6); opacity: 0 }
+  15% { opacity: 1 }
+  100% { transform: translate(90%, -160%) scale(1.3); opacity: 0 }
+}
+
+.ast {
+  position: relative; z-index: 1; width: 96%; height: calc(var(--zelle) * .075);
+  border-radius: 999px; background: linear-gradient(180deg, var(--ast-hell), var(--ast));
+  box-shadow: 0 3px 5px rgba(0,0,0,.3); transform: rotate(var(--neigung, 0deg));
+}
+.ast::after {
+  content: ""; position: absolute; right: 8%; top: -60%; width: 18%; height: 110%;
+  background: var(--blatt); border-radius: 0 100% 0 100%; transform: rotate(-20deg);
+}
+/* Sitzplatz "kissen" (Katze): dicker, weich gerundet, mit Naht statt Blatt */
+html[data-sitzplatz="kissen"] .ast {
+  width: 90%; height: calc(var(--zelle) * .13); border-radius: 50% / 60%;
+  background: radial-gradient(ellipse at 50% 30%, var(--ast-hell), var(--ast) 75%);
+}
+html[data-sitzplatz="kissen"] .ast::after {
+  inset: 22% 10%; width: auto; height: auto; transform: none; background: none;
+  border: 2px dashed rgba(255,255,255,.35); border-radius: 50% / 60%;
+}
+/* Sitzplatz "sandhuegel" (Erdmännchen): flacher Sandhaufen, oben gewölbt, mit ein paar Steinchen */
+html[data-sitzplatz="sandhuegel"] .ast {
+  width: 100%; height: calc(var(--zelle) * .13); transform: none;
+  border-radius: 50% 50% 14% 14% / 100% 100% 22% 22%;
+  background: radial-gradient(ellipse at 50% 15%, var(--ast-hell), var(--ast) 85%);
+}
+html[data-sitzplatz="sandhuegel"] .ast::after {
+  inset: 0; width: auto; height: auto; transform: none; border-radius: inherit;
+  background:
+    radial-gradient(circle at 18% 70%, rgba(110,70,35,.45) 0 2.2%, transparent 2.8%),
+    radial-gradient(circle at 74% 62%, rgba(110,70,35,.4) 0 1.8%, transparent 2.4%),
+    radial-gradient(circle at 86% 80%, rgba(255,240,210,.55) 0 1.6%, transparent 2.2%),
+    radial-gradient(circle at 34% 84%, rgba(255,240,210,.5) 0 1.4%, transparent 2%);
+}
+/* Sitzplatz "stamm" (Biber): liegender Baumstamm mit Rindenstreifen und Jahresringen am rechten Ende */
+html[data-sitzplatz="stamm"] .ast {
+  width: 100%; height: calc(var(--zelle) * .12); transform: none; border-radius: 999px;
+  background:
+    repeating-linear-gradient(180deg, rgba(0,0,0,0) 0 22%, rgba(0,0,0,.16) 24% 30%, rgba(0,0,0,0) 32% 100%),
+    linear-gradient(180deg, var(--ast-hell), var(--ast));
+}
+html[data-sitzplatz="stamm"] .ast::after {
+  inset: 6% 0 6% auto; width: calc(var(--zelle) * .1); height: auto; transform: none; border-radius: 50%;
+  background: radial-gradient(ellipse, #e8c88f 0 14%, #c99c5f 16% 30%, #e8c88f 32% 46%, #c99c5f 48% 62%, #e2bd80 64% 100%);
+  box-shadow: 0 0 0 2px rgba(80,50,25,.45);
+}
+.name {
+  margin-top: calc(var(--zelle) * .045); max-width: 100%;
+  font-weight: 800; font-size: max(15px, calc(var(--zelle) * .12)); color: #1d2340;
+  background: rgba(255,255,255,.95); border-radius: 999px;
+  padding: calc(var(--zelle) * .02) calc(var(--zelle) * .09);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+  box-shadow: 0 3px 8px rgba(0,0,0,.2);
+  transition: background .4s, color .4s, transform .3s;
+}
+.platz[data-z="aktiv"] .name { background: var(--gruen); color: #10300f; }
+.platz.neu[data-z="aktiv"] .name { animation: namenPop .5s ease; }
+@keyframes namenPop { 50% { transform: scale(1.18) } }
+
+.funke {
+  position: absolute; left: 50%; top: 45%; width: calc(var(--zelle) * .07); aspect-ratio: 1;
+  border-radius: 50%; pointer-events: none; z-index: 3;
+  animation: funke .7s ease-out forwards;
+}
+@keyframes funke {
+  0% { transform: translate(-50%, -50%) scale(1); opacity: 1 }
+  100% { transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) scale(.2); opacity: 0 }
+}
+
+#leer {
+  color: #fff; text-align: center; font-size: 28px; font-weight: 700; max-width: 700px; line-height: 1.4;
+  display: none;
+}
+
+/* ---------- Alle wach ---------- */
+#feier {
+  position: fixed; left: 50%; top: 50%; z-index: 8; transform: translate(-50%, -50%) scale(.6);
+  background: rgba(255,255,255,.96); border-radius: 36px; padding: 36px 64px; text-align: center;
+  box-shadow: 0 20px 60px rgba(0,0,0,.35); opacity: 0; pointer-events: none;
+  transition: opacity .4s, transform .5s cubic-bezier(.3,1.5,.5,1);
+}
+#feier.sichtbar { opacity: 1; transform: translate(-50%, -50%) scale(1); }
+#feier h1 { margin: 0; font-size: 56px; color: #1d2340; }
+#feier p { margin: 10px 0 0; font-size: 28px; color: #4a5070; font-weight: 600; }
+
+/* ---------- Einstellungen ---------- */
+#einstellungen {
+  position: fixed; inset: 0; z-index: 20; background: rgba(10, 16, 40, .55);
+  display: none; align-items: center; justify-content: center; padding: 24px;
+  -webkit-user-select: text; user-select: text;
+}
+#einstellungen.offen { display: flex; }
+.karte {
+  background: #f7f8fc; color: #1d2340; border-radius: 24px; width: min(1100px, 100%);
+  max-height: 100%; display: flex; flex-direction: column; overflow: hidden;
+  box-shadow: 0 20px 60px rgba(0,0,0,.4);
+}
+.karte header { display: flex; align-items: center; padding: 18px 28px; border-bottom: 1px solid #e1e4ef; background: #fff; }
+.karte header h2 { margin: 0; font-size: 26px; flex: 1; }
+.karte .inhalt { overflow: auto; padding: 20px 28px; display: grid; grid-template-columns: 1fr 1fr; gap: 20px; touch-action: pan-y; }
+.karte footer { display: flex; gap: 12px; justify-content: flex-end; padding: 16px 28px; border-top: 1px solid #e1e4ef; background: #fff; }
+#version { margin-right: auto; align-self: flex-end; font-size: 14px; color: #5d6380; }
+.abschnitt { background: #fff; border: 1px solid #e1e4ef; border-radius: 16px; padding: 18px 20px; }
+.abschnitt h3 { margin: 0 0 4px; font-size: 19px; }
+.abschnitt .klein { font-size: 14px; color: #5d6380; margin: 0 0 12px; line-height: 1.4; }
+.abschnitt.breit { grid-column: 1 / -1; }
+textarea#namen-feld {
+  width: 100%; height: 300px; font-size: 18px; font-family: var(--schrift); line-height: 1.5;
+  border: 1px solid #cdd2e3; border-radius: 10px; padding: 10px 12px; resize: vertical;
+}
+.zeile { display: flex; gap: 10px; flex-wrap: wrap; align-items: center; margin-top: 10px; }
+.knopf {
+  border: 1px solid #cdd2e3; background: #fff; color: #1d2340; border-radius: 12px;
+  padding: 12px 18px; font-size: 16px; font-weight: 600; cursor: pointer; min-height: 48px;
+}
+.knopf:active { transform: translateY(1px); }
+.knopf.haupt { background: #2f5bd8; border-color: #2f5bd8; color: #fff; }
+.knopf.gefahr { color: #b3261e; }
+.knopf[hidden] { display: none; }
+.wahl { display: flex; flex-direction: column; gap: 8px; }
+.wahl label { display: flex; align-items: center; gap: 10px; font-size: 17px; padding: 8px 0; cursor: pointer; }
+.wahl input[type=radio], .wahl input[type=checkbox] { width: 24px; height: 24px; }
+input[type=text], select { font-size: 18px; padding: 10px 12px; border: 1px solid #cdd2e3; border-radius: 10px; width: 100%; font-family: var(--schrift); }
+input[type=range] { flex: 1; min-width: 160px; height: 32px; }
+.status { font-size: 15px; padding: 10px 12px; border-radius: 10px; background: #eef0f6; line-height: 1.4; }
+.status.gut { background: #e3f6e1; color: #1f5c1c; }
+.status.warn { background: #fff2d9; color: #7a4d00; }
+.warnung-text { color: #5d6380; font-size: 14px; margin-top: 6px; min-height: 1em; }
+#meldung {
+  position: fixed; left: 50%; bottom: 28px; transform: translateX(-50%); z-index: 30;
+  background: #1d2340; color: #fff; padding: 12px 22px; border-radius: 12px; font-size: 17px;
+  opacity: 0; transition: opacity .3s; pointer-events: none;
+}
+#meldung.sichtbar { opacity: 1; }
+
+@media (max-width: 800px) {
+  .karte .inhalt { grid-template-columns: 1fr; }
+  #kopf { height: 76px; padding: 0 12px; }
+  #zahnrad { right: 8px; top: 6px; }
+  #buehne { top: 76px; bottom: 60px; }
+  #gruss { font-size: 20px; } #datum { font-size: 14px; }
+  #zaehler { font-size: 16px; } #zaehler .balken { display: none; }
+}
+</style>
+</head>
+<body>
+
+<div id="szene">
+  <div class="himmel nacht"></div>
+  <div class="himmel tag"></div>
+  <div class="sterne"></div>
+  <div class="mond"></div>
+  <div class="sonne"></div>
+  <div class="landschaft"></div>
+</div>
+
+<div id="kopf">
+  <div id="gruss-box" class="pille">
+    <div id="gruss">Guten Morgen!</div>
+    <div id="datum"></div>
+  </div>
+  <button id="zahnrad" aria-label="Einstellungen (2 Sekunden gedrückt halten)">
+    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06A1.65 1.65 0 0 0 4.68 15a1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06A1.65 1.65 0 0 0 9 4.68a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06A1.65 1.65 0 0 0 19.4 9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 1 1 0 4h-.09a1.65 1.65 0 0 0-1.51 1z"/></svg>
+    <svg class="ring" viewBox="0 0 72 72"><circle cx="36" cy="36" r="34"/></svg>
+    <span class="punkt"></span>
+  </button>
+</div>
+<div id="zaehler" class="pille"><span id="zaehler-text"></span><div class="balken"><div class="fuellung"></div></div></div>
+<div id="hinweis-halten" class="pille">Zum Öffnen 2 Sekunden gedrückt halten</div>
+
+<div id="buehne">
+  <div id="reihen"></div>
+  <div id="leer">Noch keine Namen eingetragen.<br>Zahnrad oben rechts 2 Sekunden gedrückt halten und die Namen der Kinder eintragen.</div>
+</div>
+
+<div id="feier"><h1></h1><p></p></div>
+
+<div id="einstellungen" role="dialog" aria-modal="true">
+  <div class="karte">
+    <header>
+      <h2>Einstellungen</h2>
+      <button class="knopf" id="knopf-vollbild">Vollbild</button>
+    </header>
+    <div class="inhalt">
+
+      <section class="abschnitt">
+        <h3>Kinder</h3>
+        <p class="klein">Ein Name pro Zeile. So viele Namen, so viele <span class="t-mehrzahl">Eulen</span>.</p>
+        <textarea id="namen-feld" spellcheck="false"></textarea>
+        <div class="warnung-text" id="namen-warnung"></div>
+        <div class="zeile">
+          <button class="knopf" id="knopf-namen-laden">Namen aus Datei laden…</button>
+          <button class="knopf" id="knopf-namen-sichern">Namen als Datei speichern</button>
+          <input type="file" id="datei-namen" accept=".md,.txt,text/markdown,text/plain" hidden>
+        </div>
+      </section>
+
+      <section class="abschnitt">
+        <h3>Heute</h3>
+        <div class="zeile" style="margin:6px 0 8px">
+          <button class="knopf gefahr" id="knopf-alle-schlafen">↺ Neustart: alle wieder schlafen legen</button>
+        </div>
+        <p class="klein">Tipp: Ein Tipp auf „Guten Morgen“ oben legt die zuletzt geweckte Figur wieder schlafen,
+          falls ein Kind die falsche Figur geweckt hat.</p>
+
+        <h3 style="margin-top:22px">Anzeige</h3>
+        <div class="wahl" style="margin-top:8px">
+          <label>Tier</label>
+          <select id="feld-tier"></select>
+        </div>
+        <div class="wahl" style="margin-top:12px">
+          <label>Klassenname (für die Begrüßung)</label>
+          <input type="text" id="feld-klasse" placeholder="z. B. Eulenklasse, Marienkäferklasse oder Katzenklasse">
+        </div>
+        <div class="wahl" style="margin-top:12px">
+          <label><input type="radio" name="sitzordnung" value="fest"> Feste Reihenfolge (wie in der Namensliste)</label>
+          <label><input type="radio" name="sitzordnung" value="taeglich"> Jeden Tag neu gemischt</label>
+        </div>
+
+        <h3 style="margin-top:22px">Ton</h3>
+        <div class="wahl">
+          <label><input type="checkbox" id="feld-ton"> Ton an</label>
+        </div>
+        <div class="zeile">
+          <span>Lautstärke</span>
+          <input type="range" id="feld-lautstaerke" min="0" max="100" step="5">
+          <button class="knopf" id="knopf-ton-test">Testen</button>
+        </div>
+      </section>
+
+      <section class="abschnitt breit">
+        <h3>Speicherort</h3>
+        <p class="klein">
+          Die Einstellungen liegen im Browser. Zusätzlich kann der Startscreen sie im eigenen Ordner
+          als <b>einstellungen.md</b> und <b>Namensliste/namensliste.md</b> ablegen, z. B. auf dem Google Drive. So gehen sie nicht verloren,
+          wenn der Browser-Speicher gelöscht wird.
+        </p>
+        <div class="status" id="ordner-status"></div>
+        <div class="zeile">
+          <button class="knopf" id="knopf-ordner">Ordner verbinden…</button>
+          <button class="knopf" id="knopf-ordner-erneuern" hidden>Zugriff erneuern</button>
+          <button class="knopf" id="knopf-ordner-trennen" hidden>Verbindung trennen</button>
+          <button class="knopf" id="knopf-md-laden">einstellungen.md laden…</button>
+          <button class="knopf" id="knopf-md-sichern">einstellungen.md speichern</button>
+          <input type="file" id="datei-md" accept=".md,text/markdown,text/plain" hidden>
+        </div>
+      </section>
+
+    </div>
+    <footer>
+      <!-- Bei jeder Änderung an der App oder den Themenpaketen Nummer und Datum hochzählen -->
+      <span id="version">Version 1.0 · 07.12.2026</span>
+      <button class="knopf" id="knopf-abbrechen">Abbrechen</button>
+      <button class="knopf haupt" id="knopf-speichern">Speichern und schließen</button>
+    </footer>
+  </div>
+</div>
+
+<div id="meldung"></div>
+
+<script>
+"use strict";
+
+/* =====================================================================
+   Grundwerte und Speicher
+   ===================================================================== */
+const SPEICHER_EINST = "startscreen.einstellungen";
+const SPEICHER_TAG = "startscreen.tag";
+const SPEICHER_WN = "startscreen.weihnachtstiere";   // bleibt über die Tage erhalten (Merkliste der Adventszeit)
+
+const STANDARD = {
+  klassenname: "",
+  tier: "eule",
+  sitzordnung: "taeglich",   // "fest" | "taeglich"
+  ton: true,
+  lautstaerke: 70,
+  namen: [],
+};
+// Verfügbare Themenpakete (Ordner unter themen/). Neues Tier: hier eine Zeile ergänzen.
+const THEMEN = [
+  { id: "eule", name: "Eulen" },
+  { id: "marienkaefer", name: "Marienkäfer" },
+  { id: "katze", name: "Katzen" },
+  { id: "erdmaennchen", name: "Erdmännchen" },
+  { id: "biber", name: "Biber" },
+];
+const BEISPIELNAMEN = ["Ali","Anna","Ben","Clara","Emil","Emma","Finn","Hanna","Ida","Jonas","Karla","Leon","Lina","Luca","Marie","Mats","Mia","Mila","Noah","Ole","Paula","Paul","Sophie","Theo","Tom","Yusuf","Zoe"];
+
+function lesen(schluessel) {
+  try { return JSON.parse(localStorage.getItem(schluessel)); } catch { return null; }
+}
+function schreiben(schluessel, wert) {
+  try { localStorage.setItem(schluessel, JSON.stringify(wert)); } catch {}
+}
+
+let einst = Object.assign({}, STANDARD, lesen(SPEICHER_EINST) || { namen: BEISPIELNAMEN.slice() });
+let thema = null, bilder = null;
+
+function heuteSchluessel(d = new Date()) {
+  return d.getFullYear() + "-" + String(d.getMonth() + 1).padStart(2, "0") + "-" + String(d.getDate()).padStart(2, "0");
+}
+
+// Tagesstand: wer ist heute wach und mit welcher Aktivität
+let tag = lesen(SPEICHER_TAG);
+function tagPruefen() {
+  const heute = heuteSchluessel();
+  if (!tag || tag.datum !== heute) {
+    tag = { datum: heute, wach: {}, reihenfolge: [] };
+    schreiben(SPEICHER_TAG, tag);
+    return true;
+  }
+  return false;
+}
+tagPruefen();
+
+/* =====================================================================
+   Kleine Helfer
+   ===================================================================== */
+const $ = (s) => document.querySelector(s);
+function zufallszahlen(text) {           // reproduzierbarer Zufall aus einem Text (z. B. Datum)
+  let h = 1779033703 ^ text.length;
+  for (let i = 0; i < text.length; i++) { h = Math.imul(h ^ text.charCodeAt(i), 3432918353); h = (h << 13) | (h >>> 19); }
+  return function () {
+    h = Math.imul(h ^ (h >>> 16), 2246822507); h = Math.imul(h ^ (h >>> 13), 3266489909);
+    h ^= h >>> 16; return (h >>> 0) / 4294967296;
+  };
+}
+function mischen(liste, zufall = Math.random) {
+  const a = liste.slice();
+  for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(zufall() * (i + 1)); [a[i], a[j]] = [a[j], a[i]]; }
+  return a;
+}
+// Liest Namen aus Markdown ("- Name" pro Zeile, alles andere wird ignoriert)
+// oder aus einfachem Text (ein Name pro Zeile, Zeilen mit # werden ignoriert).
+function namenAusText(text) {
+  const zeilen = text.replace(/^﻿/, "").split(/\r?\n/).map((z) => z.trim());
+  const aufzaehlung = /^(?:[-*+]|\d+[.)])\s+/;
+  if (zeilen.some((z) => aufzaehlung.test(z))) {
+    return zeilen.filter((z) => aufzaehlung.test(z)).map((z) => z.replace(aufzaehlung, "").trim()).filter(Boolean);
+  }
+  return zeilen.filter((z) => z && !z.startsWith("#"));
+}
+function meldung(text) {
+  const m = $("#meldung"); m.textContent = text; m.classList.add("sichtbar");
+  clearTimeout(meldung.t); meldung.t = setTimeout(() => m.classList.remove("sichtbar"), 3200);
+}
+function dateiHerunterladen(name, inhalt) {
+  const url = URL.createObjectURL(new Blob([inhalt], { type: "text/plain;charset=utf-8" }));
+  const a = document.createElement("a"); a.href = url; a.download = name; a.click();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+function skriptLaden(src) {
+  return new Promise((ok, fehler) => {
+    const s = document.createElement("script"); s.src = src; s.onload = ok; s.onerror = () => fehler(new Error(src)); document.head.appendChild(s);
+  });
+}
+
+/* =====================================================================
+   einstellungen.md / Namensliste
+   ===================================================================== */
+function mdErzeugen(e) {
+  return `# Startscreen – Einstellungen
+
+Diese Datei wird vom Startscreen gelesen und beim Speichern überschrieben.
+Man kann sie auch von Hand ändern. Die Namen der Kinder stehen in \`Namensliste/namensliste.md\`.
+
+- Klassenname: ${e.klassenname}
+- Tier: ${e.tier}
+- Sitzordnung: ${e.sitzordnung === "fest" ? "fest" : "jeden Tag neu"}
+- Ton: ${e.ton ? "an" : "aus"}
+- Lautstärke: ${e.lautstaerke}
+
+## Erlaubte Werte
+
+Sitzordnung = "fest" (Reihenfolge wie in der Namensliste) oder "jeden Tag neu" (täglich neu gemischt).
+Ton = "an" oder "aus". Lautstärke = 0 bis 100.
+`;
+}
+function mdLesen(text) {
+  const e = {};
+  for (const zeile of text.split(/\r?\n/)) {
+    const m = zeile.match(/^\s*[-*]\s*([^:]+?)\s*:\s*(.*?)\s*$/);
+    if (!m) continue;
+    const k = m[1].toLowerCase(), v = m[2];
+    if (k === "klassenname") e.klassenname = v;
+    else if (k === "tier" && /^[a-z0-9_-]+$/i.test(v)) e.tier = v.toLowerCase();
+    else if (k === "sitzordnung") e.sitzordnung = /fest/i.test(v) ? "fest" : "taeglich";
+    else if (k === "ton") e.ton = !/aus|nein|0/i.test(v);
+    else if (k === "lautstärke" || k === "lautstaerke") { const n = parseInt(v, 10); if (!isNaN(n)) e.lautstaerke = Math.max(0, Math.min(100, n)); }
+  }
+  return e;
+}
+const NAMENSLISTE = "Namensliste/namensliste.md";   // relativ zum verbundenen Ordner
+function namenMdErzeugen(namen) {
+  return `# Namensliste
+
+Ein Kind pro Zeile, als Aufzählung mit „- “ davor.
+Überschriften und Text ohne „- “ werden ignoriert.
+Die Reihenfolge gilt für die Einstellung „Sitzordnung: fest“.
+
+${namen.map((n) => "- " + n).join("\n")}
+`;
+}
+
+/* =====================================================================
+   Ordner-Zugriff (File System Access API, Chrome/Edge am PC)
+   ===================================================================== */
+const ordner = {
+  moeglich: typeof window.showDirectoryPicker === "function",
+  handle: null,
+  zustand: "keiner",   // keiner | verbunden | erneuern
+  db() {
+    return new Promise((ok, fehler) => {
+      const r = indexedDB.open("startscreen", 1);
+      r.onupgradeneeded = () => r.result.createObjectStore("kv");
+      r.onsuccess = () => ok(r.result); r.onerror = () => fehler(r.error);
+    });
+  },
+  async merken(h) {
+    const db = await this.db();
+    await new Promise((ok) => { const t = db.transaction("kv", "readwrite"); h ? t.objectStore("kv").put(h, "ordner") : t.objectStore("kv").delete("ordner"); t.oncomplete = ok; t.onerror = ok; });
+  },
+  async holen() {
+    try {
+      const db = await this.db();
+      return await new Promise((ok) => { const r = db.transaction("kv").objectStore("kv").get("ordner"); r.onsuccess = () => ok(r.result || null); r.onerror = () => ok(null); });
+    } catch { return null; }
+  },
+  async start() {
+    if (!this.moeglich) return;
+    this.handle = await this.holen();
+    if (!this.handle) return;
+    const erlaubt = await this.handle.queryPermission({ mode: "readwrite" });
+    this.zustand = erlaubt === "granted" ? "verbunden" : "erneuern";
+    if (this.zustand === "verbunden") await this.einlesen();
+  },
+  async verbinden() {
+    try {
+      const h = await window.showDirectoryPicker({ id: "startscreen", mode: "readwrite" });
+      this.handle = h; await this.merken(h); this.zustand = "verbunden";
+      const gefunden = await this.einlesen();
+      if (!gefunden) await this.speichern();   // leerer Ordner: aktuellen Stand hineinschreiben
+      return true;
+    } catch (e) { if (e.name !== "AbortError") meldung("Ordner konnte nicht verbunden werden."); return false; }
+  },
+  async erneuern() {
+    if (!this.handle) return false;
+    const r = await this.handle.requestPermission({ mode: "readwrite" });
+    this.zustand = r === "granted" ? "verbunden" : "erneuern";
+    if (this.zustand === "verbunden") await this.einlesen();
+    return this.zustand === "verbunden";
+  },
+  async trennen() { this.handle = null; this.zustand = "keiner"; await this.merken(null); },
+  // Pfade dürfen Unterordner enthalten, z. B. "Namensliste/namensliste.md"
+  async dateiHandle(pfad, anlegen) {
+    const teile = pfad.split("/"); let dir = this.handle;
+    for (const t of teile.slice(0, -1)) dir = await dir.getDirectoryHandle(t, { create: anlegen });
+    return dir.getFileHandle(teile[teile.length - 1], { create: anlegen });
+  },
+  async dateiText(pfad) {
+    try { const fh = await this.dateiHandle(pfad, false); return await (await fh.getFile()).text(); }
+    catch { return null; }
+  },
+  async dateiSchreiben(pfad, inhalt) {
+    const fh = await this.dateiHandle(pfad, true);
+    const w = await fh.createWritable(); await w.write(inhalt); await w.close();
+  },
+  // Liest einstellungen.md und die Namensliste aus dem Ordner. Gibt true zurück, wenn etwas gefunden wurde.
+  async einlesen() {
+    if (this.zustand !== "verbunden") return false;
+    const md = await this.dateiText("einstellungen.md");
+    const txt = await this.dateiText(NAMENSLISTE);
+    if (md === null && txt === null) return false;
+    const neu = Object.assign({}, einst);
+    if (md !== null) Object.assign(neu, mdLesen(md));
+    if (txt !== null) neu.namen = namenAusText(txt);
+    einstellungenUebernehmen(neu, false);
+    return true;
+  },
+  async speichern() {
+    if (this.zustand !== "verbunden") return false;
+    try {
+      await this.dateiSchreiben("einstellungen.md", mdErzeugen(einst));
+      await this.dateiSchreiben(NAMENSLISTE, namenMdErzeugen(einst.namen));
+      return true;
+    } catch { meldung("Speichern im Ordner fehlgeschlagen."); return false; }
+  },
+};
+
+/* =====================================================================
+   Töne
+   ===================================================================== */
+const ton = {
+  ctx: null, dateien: {}, zuletzt: {},   // art -> [{audio, ok}]
+  vorbereiten() {
+    for (const [art, liste] of Object.entries(thema.sounds || {})) {
+      this.dateien[art] = liste.map((pfad) => {
+        // gilt als vorhanden, bis der Browser einen Ladefehler meldet (z. B. Datei fehlt)
+        const eintrag = { audio: new Audio(), ok: true };
+        eintrag.audio.preload = "auto";
+        eintrag.audio.addEventListener("error", () => (eintrag.ok = false), { once: true });
+        eintrag.audio.src = `themen/${thema.id}/${pfad}`;
+        return eintrag;
+      });
+    }
+  },
+  entsperren() {
+    if (!this.ctx) { try { this.ctx = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
+    if (this.ctx && this.ctx.state === "suspended") this.ctx.resume();
+  },
+  spielen(art) {
+    if (!einst.ton) return;
+    const lautst = einst.lautstaerke / 100;
+    let vorhanden = (this.dateien[art] || []).filter((e) => e.ok);
+    if (vorhanden.length) {
+      // nicht zweimal hintereinander dieselbe Datei
+      if (vorhanden.length > 1) vorhanden = vorhanden.filter((e) => e !== this.zuletzt[art]);
+      const e = vorhanden[Math.floor(Math.random() * vorhanden.length)];
+      this.zuletzt[art] = e;
+      const a = e.audio.cloneNode(); a.volume = lautst;
+      // leicht andere Tonhöhe bei jedem Abspielen, damit nicht jede Figur gleich klingt
+      const abw = (thema.tonhoehe || {})[art] || 0;
+      if (abw) { a.preservesPitch = false; a.playbackRate = 1 + (Math.random() * 2 - 1) * abw; }
+      a.play().catch((f) => { if (f.name === "NotSupportedError") { e.ok = false; this.ersatz(art, lautst); } });
+      return;
+    }
+    this.ersatz(art, lautst);
+  },
+  // Eingebaute Ersatztöne, solange keine Sounddateien im Themenordner liegen
+  ersatz(art, lautst) {
+    this.entsperren();
+    const c = this.ctx; if (!c) return;
+    const jetzt = c.currentTime;
+    const haupt = c.createGain(); haupt.gain.value = lautst * .6; haupt.connect(c.destination);
+    const note = (freq, start, dauer, typ = "triangle", lautstaerke = .5) => {
+      const o = c.createOscillator(), g = c.createGain();
+      o.type = typ; o.frequency.value = freq;
+      g.gain.setValueAtTime(0, jetzt + start);
+      g.gain.linearRampToValueAtTime(lautstaerke, jetzt + start + .02);
+      g.gain.exponentialRampToValueAtTime(.001, jetzt + start + dauer);
+      o.connect(g); g.connect(haupt); o.start(jetzt + start); o.stop(jetzt + start + dauer + .05);
+      return o;
+    };
+    if (art === "plopp") {
+      const o = note(700, 0, .16, "sine", .8);
+      o.frequency.setValueAtTime(700, jetzt); o.frequency.exponentialRampToValueAtTime(160, jetzt + .14);
+    } else if (art === "fanfare") {
+      [523, 659, 784].forEach((f, i) => note(f, i * .13, .25));
+      note(1047, .39, .9, "triangle", .6); note(784, .39, .9, "sine", .3);
+    } else if (art === "gaehnen") {
+      // "Haaa-uhh": Sägezahn durch einen Formantfilter, Tonhöhe steigt und fällt
+      const basis = 330 + Math.random() * 80;
+      const o = c.createOscillator(), f = c.createBiquadFilter(), g = c.createGain(), vib = c.createOscillator(), vibG = c.createGain();
+      o.type = "sawtooth"; f.type = "bandpass"; f.Q.value = 3;
+      o.frequency.setValueAtTime(basis, jetzt);
+      o.frequency.linearRampToValueAtTime(basis * 1.45, jetzt + .35);
+      o.frequency.linearRampToValueAtTime(basis * .75, jetzt + 1.1);
+      f.frequency.setValueAtTime(900, jetzt); f.frequency.linearRampToValueAtTime(1300, jetzt + .35); f.frequency.linearRampToValueAtTime(500, jetzt + 1.1);
+      vib.frequency.value = 6; vibG.gain.value = 8; vib.connect(vibG); vibG.connect(o.frequency);
+      g.gain.setValueAtTime(0, jetzt); g.gain.linearRampToValueAtTime(.35, jetzt + .15);
+      g.gain.setValueAtTime(.35, jetzt + .7); g.gain.linearRampToValueAtTime(0, jetzt + 1.15);
+      o.connect(f); f.connect(g); g.connect(haupt);
+      o.start(jetzt); vib.start(jetzt); o.stop(jetzt + 1.2); vib.stop(jetzt + 1.2);
+    }
+  },
+};
+
+/* =====================================================================
+   Landschaft "biberwald" (Biber): Fluss mit Damm aus Baumstämmen, dazu Bäume,
+   die Biber angenagt haben (Sanduhr-Form im Stamm), und Stümpfe mit spitzer Schnittfläche.
+   Die Form wird einmal ausgewürfelt und dann mit Nacht- und Tagfarben gezeichnet.
+   ===================================================================== */
+function biberwaldLandschaft(z, s) {
+  const f = (n) => n.toFixed(1);
+  const w = s.biberwald;
+  const form = { tannen: [], laub: [], stuempfe: [], glanz: [], damm: [], aeste: [], spaene: [] };
+
+  // Tannenreihe im Hintergrund
+  for (let x = -20; x < 1620; x += 18 + z() * 26) {
+    const h = 45 + z() * 70, b = 16 + z() * 15, y = 190 - z() * 16;
+    form.tannen.push(`M${f(x - b)} ${f(y)} L${f(x)} ${f(y - h)} L${f(x + b)} ${f(y)} Z`);
+  }
+
+  // Angenagte Laubbäume: Stamm mit Sanduhr-Taille, darüber die (noch) grüne Krone
+  for (const x0 of [130, 480, 840, 1530]) {
+    const x = x0 + (z() - .5) * 60, yb = 196, taille = yb - 44 - z() * 12, yk = yb - 112 - z() * 18;
+    form.laub.push({ x, yb, taille, yk, tiefe: 3 + z() * 2.5 });
+    for (let i = 0; i < 4; i++) form.spaene.push([x + (z() - .5) * 42, yb + 2 - z() * 5, 2 + z() * 2.2]);
+  }
+  // Stümpfe mit spitzem Nagerschnitt am Ufer
+  for (const x0 of [310, 700, 1010]) {
+    const x = x0 + (z() - .5) * 50, h = 26 + z() * 14;
+    form.stuempfe.push({ x, yb: 204, h });
+    for (let i = 0; i < 3; i++) form.spaene.push([x + (z() - .5) * 40, 206 + z() * 4, 2 + z() * 2]);
+  }
+
+  // Damm quer über den Fluss: gestapelte Stämme, die nach oben schmaler werden, mit abstehenden Ästen
+  const dx = 1340, zeilen = [[154, 262], [132, 248], [108, 234], [84, 220], [58, 206]];
+  zeilen.forEach(([breite, yu], i) => {
+    const mitte = dx + (z() - .5) * 12;
+    form.damm.push({ x: mitte - breite / 2, y: yu - 14, b: breite, hell: i % 2 === 0 });
+  });
+  for (const [ax, ay, grad, l] of [[dx - 24, 198, -125, 26], [dx + 6, 196, -80, 30], [dx + 22, 200, -45, 24], [dx - 8, 208, -150, 22], [dx + 40, 212, -20, 22]]) {
+    const a = grad * Math.PI / 180;
+    form.aeste.push(`M${f(ax)} ${f(ay)} L${f(ax + Math.cos(a) * l)} ${f(ay + Math.sin(a) * l)}`);
+  }
+
+  // Wellenstriche im Wasser
+  for (let i = 0; i < 22; i++) {
+    const x = 20 + z() * 1560, y = 214 + z() * 40, l = 10 + z() * 16;
+    if (Math.abs(x - dx) < 95) continue;   // nicht auf dem Damm
+    form.glanz.push(`M${f(x)} ${f(y)} q${f(l / 4)} -3 ${f(l / 2)} 0 t${f(l / 2)} 0`);
+  }
+
+  const svg = (c, klasse) => `
+    <svg class="${klasse}" viewBox="0 0 1600 300" preserveAspectRatio="none">
+      <path d="${form.tannen.join(" ")}" fill="${c.baum}"/>
+      ${form.laub.map((b) => `
+        <path d="M${f(b.x - 9)} ${f(b.yb + 6)} L${f(b.x - 9)} ${f(b.taille + 20)} L${f(b.x - b.tiefe)} ${f(b.taille)} L${f(b.x - 9)} ${f(b.taille - 20)} L${f(b.x - 9)} ${f(b.yk + 20)} L${f(b.x + 9)} ${f(b.yk + 20)} L${f(b.x + 9)} ${f(b.taille - 20)} L${f(b.x + b.tiefe)} ${f(b.taille)} L${f(b.x + 9)} ${f(b.taille + 20)} L${f(b.x + 9)} ${f(b.yb + 6)} Z" fill="${c.holz[1]}"/>
+        <path d="M${f(b.x - 9)} ${f(b.taille + 20)} L${f(b.x - b.tiefe)} ${f(b.taille)} L${f(b.x - 9)} ${f(b.taille - 20)} L${f(b.x + 9)} ${f(b.taille - 20)} L${f(b.x + b.tiefe)} ${f(b.taille)} L${f(b.x + 9)} ${f(b.taille + 20)} Z" fill="${c.schnitt}"/>
+        <circle cx="${f(b.x)}" cy="${f(b.yk)}" r="30" fill="${c.baum}"/>
+        <circle cx="${f(b.x - 24)}" cy="${f(b.yk + 14)}" r="22" fill="${c.baum}"/>
+        <circle cx="${f(b.x + 24)}" cy="${f(b.yk + 14)}" r="22" fill="${c.baum}"/>`).join("")}
+      <path d="M0 182 C 300 168, 600 196, 900 178 S 1350 164, 1600 180 L1600 300 L0 300 Z" fill="${c.huegel[0]}"/>
+      ${form.stuempfe.map((t) => `
+        <path d="M${f(t.x - 11)} ${f(t.yb)} L${f(t.x - 11)} ${f(t.yb - t.h + 14)} L${f(t.x)} ${f(t.yb - t.h - 6)} L${f(t.x + 11)} ${f(t.yb - t.h + 14)} L${f(t.x + 11)} ${f(t.yb)} Z" fill="${c.holz[1]}"/>
+        <path d="M${f(t.x - 11)} ${f(t.yb - t.h + 14)} L${f(t.x)} ${f(t.yb - t.h - 6)} L${f(t.x + 11)} ${f(t.yb - t.h + 14)} Z" fill="${c.schnitt}"/>`).join("")}
+      <path d="M0 206 C 260 196, 520 214, 800 204 S 1330 194, 1600 208 L1600 262 C 1300 248, 1050 270, 800 258 S 300 246, 0 262 Z" fill="${c.wasser[0]}"/>
+      <path d="M0 236 C 260 228, 520 242, 800 234 S 1330 226, 1600 238 L1600 262 C 1300 248, 1050 270, 800 258 S 300 246, 0 262 Z" fill="${c.wasser[1]}"/>
+      <path d="${form.glanz.join(" ")}" fill="none" stroke="${c.glanz}" stroke-width="2.4" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      ${form.damm.map((d) => `
+        <rect x="${f(d.x)}" y="${f(d.y)}" width="${f(d.b)}" height="14" rx="7" fill="${d.hell ? c.holz[1] : c.holz[0]}"/>
+        <ellipse cx="${f(d.x + 5)}" cy="${f(d.y + 7)}" rx="4" ry="6" fill="${c.schnitt}"/>
+        <ellipse cx="${f(d.x + d.b - 5)}" cy="${f(d.y + 7)}" rx="4" ry="6" fill="${c.schnitt}"/>`).join("")}
+      <path d="${form.aeste.join(" ")}" fill="none" stroke="${c.holz[0]}" stroke-width="3" stroke-linecap="round" vector-effect="non-scaling-stroke"/>
+      <path d="M0 266 C 300 256, 600 276, 900 262 S 1350 254, 1600 268 L1600 300 L0 300 Z" fill="${c.huegel[1]}"/>
+      ${form.spaene.map(([x, y, r]) => `<ellipse cx="${f(x)}" cy="${f(y)}" rx="${f(r * 1.6)}" ry="${f(r)}" fill="${c.schnitt}"/>`).join("")}
+    </svg>`;
+
+  return svg({ huegel: s.huegelNacht, baum: s.baeumeNacht, wasser: w.wasserNacht, glanz: w.glanzNacht, holz: w.holzNacht, schnitt: w.schnittNacht }, "nacht")
+       + svg({ huegel: s.huegelTag, baum: s.baeumeTag, wasser: w.wasserTag, glanz: w.glanzTag, holz: w.holzTag, schnitt: w.schnittTag }, "tag");
+}
+
+/* =====================================================================
+   Szene (Himmel, Sterne, Hügel)
+   ===================================================================== */
+function szeneAufbauen() {
+  const s = thema.szene, r = document.documentElement.style;
+  r.setProperty("--hn1", s.himmelNacht[0]); r.setProperty("--hn2", s.himmelNacht[1]);
+  r.setProperty("--ht1", s.himmelTag[0]); r.setProperty("--ht2", s.himmelTag[1]);
+  r.setProperty("--ast", thema.sitzplatz.farbe); r.setProperty("--ast-hell", thema.sitzplatz.farbeHell);
+  r.setProperty("--blatt", thema.sitzplatz.blatt);
+  document.documentElement.dataset.sitzplatz = thema.sitzplatz.art || "ast";
+  if (thema.zzz) { r.setProperty("--zzz-links", thema.zzz.links); r.setProperty("--zzz-oben", thema.zzz.oben); }
+  document.body.style.background = s.himmelNacht[1];
+
+  const sterne = $(".sterne"); sterne.innerHTML = "";
+  if (s.sterne) {
+    const z = zufallszahlen("sterne");
+    for (let i = 0; i < 90; i++) {
+      const st = document.createElement("div"); st.className = "stern";
+      const g = 1 + z() * 2.5;
+      Object.assign(st.style, { left: z() * 100 + "%", top: z() * 100 + "%", width: g + "px", height: g + "px", animationDelay: z() * 3 + "s" });
+      sterne.appendChild(st);
+    }
+  }
+  $(".mond").style.display = s.mond ? "" : "none";
+  $(".sonne").style.display = s.sonne ? "" : "none";
+
+  // Hügel und Baumreihe, einmal für Nacht und einmal für Tag (überblendet)
+  const z = zufallszahlen("landschaft");
+  if (s.baumform === "biberwald") { $(".landschaft").innerHTML = biberwaldLandschaft(z, s); return; }
+  let baeume = "";
+  if (s.baumform === "palmen") {
+    // Palmen: leicht gebogener, schmaler werdender Stamm und hängende Wedel
+    const f = (n) => n.toFixed(1);
+    for (let x = 50 + z() * 80; x < 1600; x += 120 + z() * 210) {
+      const y = 168 - z() * 25, h = 85 + z() * 60, neig = (z() - .5) * 70;
+      const tx = x + neig, ty = y - h, kx = x + neig * .15, ky = y - h * .55;
+      baeume += `M${f(x - 7)} ${f(y)} Q${f(kx - 6)} ${f(ky)} ${f(tx - 3)} ${f(ty)} L${f(tx + 3)} ${f(ty)} Q${f(kx + 6)} ${f(ky)} ${f(x + 7)} ${f(y)} Z `;
+      for (const grad of [-172, -145, -118, -62, -35, -8]) {
+        const a = (grad + (z() - .5) * 16) * Math.PI / 180, l = 46 + z() * 22;
+        const sx = tx + Math.cos(a) * l, sy = ty + Math.sin(a) * l + l * .45;   // Spitze hängt nach unten
+        const mx = (tx + sx) / 2, my = (ty + sy) / 2 - l * .3, b = 6.5;          // Wedel wölbt sich nach oben
+        baeume += `M${f(tx)} ${f(ty)} Q${f(mx)} ${f(my - b)} ${f(sx)} ${f(sy)} Q${f(mx)} ${f(my + b)} ${f(tx)} ${f(ty + 3)} Z `;
+      }
+      baeume += `M${f(tx - 7)} ${f(ty + 2)} a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 Z M${f(tx + 1)} ${f(ty + 5)} a5 5 0 1 0 10 0 a5 5 0 1 0 -10 0 Z `;   // Kokosnüsse
+    }
+  } else {
+    for (let x = -20; x < 1620; x += 18 + z() * 26) {
+      const h = 40 + z() * 70, b = 16 + z() * 16, y = 150 - z() * 30;
+      baeume += `M${x - b} ${y} L${x} ${y - h} L${x + b} ${y} Z `;
+    }
+  }
+  const svg = (farben, baum, klasse) => `
+    <svg class="${klasse}" viewBox="0 0 1600 300" preserveAspectRatio="none">
+      <path d="${baeume}" fill="${baum}"/>
+      <path d="M0 170 C 250 110, 450 190, 700 150 S 1150 90, 1600 160 L1600 300 L0 300 Z" fill="${farben[0]}"/>
+      <path d="M0 230 C 300 190, 600 250, 900 215 S 1350 190, 1600 225 L1600 300 L0 300 Z" fill="${farben[1]}"/>
+    </svg>`;
+  $(".landschaft").innerHTML = svg(s.huegelNacht, s.baeumeNacht, "nacht") + svg(s.huegelTag, s.baeumeTag, "tag");
+}
+
+/* =====================================================================
+   Figuren
+   ===================================================================== */
+let plaetze = [];   // { name, el }
+
+function sitzordnung() {
+  const namen = einst.namen.slice();
+  return einst.sitzordnung === "fest" ? namen : mischen(namen, zufallszahlen(tag.datum + "|" + namen.join(",")));
+}
+
+function aktivitaetBild(name) {
+  if (name === WEIHNACHT) return bilder.weihnacht ? `themen/${thema.id}/${bilder.weihnacht}` : "";
+  const a = bilder.aktivitaeten.find((x) => x.name === name);
+  return a ? `themen/${thema.id}/${a.bild}` : "";
+}
+
+/* ---- Weihnachtstier ----------------------------------------------------
+   Vom 1.12. bis 24.12. ist pro Tag genau ein Tier das Weihnachtstier: Wer als so vielte-s Kind aufwacht,
+   wird täglich neu ausgewürfelt (1 bis WN_BIS). Statt einer Aktivität läuft dann die Weihnachts-Animation
+   (bilder.weihnacht aus bilder.js). Fehlt sie im Themenpaket, passiert nichts.
+   Zum Ausprobieren: startscreen.html?weihnacht=1 (die Zahl ist die Wach-Reihenfolge des Weihnachtstiers). */
+const WEIHNACHT = "weihnacht";
+const WN_BIS = 15;
+function weihnachtsTest() {
+  const n = parseInt(new URLSearchParams(location.search).get("weihnacht"), 10);
+  return n >= 1 ? n : 0;
+}
+function weihnachtsZeit(d = new Date()) {
+  return weihnachtsTest() > 0 || (d.getMonth() === 11 && d.getDate() <= 24);
+}
+/* Merkliste: Wer in dieser Adventszeit schon Weihnachtstier war ({ Name: Datum }). Diese Kinder zählen beim
+   Auswürfeln nicht mehr mit, bis alle einmal dran waren. Die Liste gilt pro Jahr und bleibt über die Tage erhalten
+   (der Tagesstand wird jeden Morgen gelöscht, diese Liste nicht). Mit ?weihnacht=N (Test) wird sie nicht angefasst. */
+function wnListe() {
+  const jahr = new Date().getFullYear();
+  let l = lesen(SPEICHER_WN);
+  if (!l || l.jahr !== jahr || typeof l.dran !== "object" || !l.dran) { l = { jahr, dran: {} }; schreiben(SPEICHER_WN, l); }
+  return l;
+}
+function wnMerken(name) {
+  if (weihnachtsTest() > 0) return;
+  const l = wnListe(); l.dran[name] = tag.datum; schreiben(SPEICHER_WN, l);
+}
+function wnVergessen(name) {      // Weihnachtstier wurde zurückgenommen oder konnte nicht angezeigt werden
+  const l = wnListe();
+  if (l.dran[name] === tag.datum) { delete l.dran[name]; schreiben(SPEICHER_WN, l); }
+}
+function wnHeuteAbgleichen() {    // heute schon vergebene Rolle (auch aus der Zeit vor der Merkliste) in die Liste übernehmen
+  if (weihnachtsTest() > 0) return;
+  Object.entries(tag.wach).forEach(([n, a]) => { if (a === WEIHNACHT && !wnListe().dran[n]) wnMerken(n); });
+}
+function weihnachtstierDran(name) {
+  if (!weihnachtsZeit() || !bilder.weihnacht) return false;
+  if (Object.values(tag.wach).includes(WEIHNACHT)) return false;         // heute schon vergeben
+  const test = weihnachtsTest();
+  const nameAnzahl = Math.max(1, einst.namen.length);
+  if (test) {                                                            // Testmodus: feste Position, keine Merkliste
+    return Object.keys(tag.wach).length + 1 >= Math.min(test, nameAnzahl);
+  }
+  wnHeuteAbgleichen();
+  let dran = wnListe().dran;
+  let frei = einst.namen.filter((n) => !dran[n]);
+  if (!frei.length) {                                                    // alle waren dran: neue Runde
+    const l = wnListe(); l.dran = {}; schreiben(SPEICHER_WN, l); dran = l.dran; frei = einst.namen.slice();
+  }
+  if (name && dran[name]) return false;                                  // war schon dran: nicht nochmal
+  if (!tag.wnPosition) {
+    // Nur ein Teil der noch möglichen Kinder ist erfahrungsgemäß da (Fehlende, Spätkommer): Bereich knapper halten,
+    // damit auch gegen Ende der Adventszeit meist noch jemand an der Reihe ist.
+    tag.wnPosition = 1 + Math.floor(Math.random() * Math.max(1, Math.min(WN_BIS, Math.floor(frei.length * 0.5))));
+    schreiben(SPEICHER_TAG, tag);
+  }
+  const position = Math.min(tag.wnPosition, Math.max(1, frei.length));
+  // Wer jetzt aufwacht, ist unter den Kindern ohne bisherige Rolle Nummer (Anzahl Wache davon + 1).
+  // Nach einem Zurücknehmen rutscht die Rolle zum nächsten Kind.
+  const wacheFreie = Object.keys(tag.wach).filter((n) => !dran[n]).length;
+  return wacheFreie + 1 >= position;
+}
+
+function figurenAufbauen() {
+  const reihen = $("#reihen"); reihen.innerHTML = "";
+  const z = zufallszahlen("platz");
+  // Lage innerhalb des eigenen Feldes: bei "jeden Tag neu" täglich anders, sonst immer gleich
+  const lage = zufallszahlen((einst.sitzordnung === "fest" ? "fest" : tag.datum) + "|lage|" + einst.namen.join(","));
+  plaetze = sitzordnung().map((name, i) => {
+    const el = document.createElement("button");
+    el.className = "platz";
+    el.style.setProperty("--v", (-z() * 3.6).toFixed(2) + "s");
+    el.style.setProperty("--neigung", ((z() - .5) * 5).toFixed(1) + "deg");
+    el.style.setProperty("--w", (i * .04).toFixed(2) + "s");
+    const pfad = (zst) => `themen/${thema.id}/${bilder.zustaende[zst]}`;
+    el.innerHTML = `
+      <div class="figur"><div class="figur-innen">
+        <img class="b-schlaeft" src="${pfad("schlaeft")}" alt="">
+        <img class="b-gaehnt" src="${pfad("gaehnt")}" alt="">
+        ${bilder.zustaende.wach ? `<img class="b-wach" src="${pfad("wach")}" alt="">` : ""}
+        <img class="b-aktiv" alt="">
+      </div>
+      <div class="zzz"><span style="--d:0s">z</span><span style="--d:1.2s">z</span><span style="--d:2.4s">Z</span></div>
+      </div>
+      <div class="ast"></div>
+      <div class="name"></div>`;
+    el.querySelector(".name").textContent = name;
+    el.setAttribute("aria-label", name);
+    // Nach einem Tierwechsel passt die heutige Aktivität evtl. nicht mehr zum Themenpaket: neu auslosen
+    if (tag.wach[name] && !aktivitaetBild(tag.wach[name])) {
+      if (tag.wach[name] === WEIHNACHT) wnVergessen(name);
+      tag.wach[name] = neueAktivitaet(); schreiben(SPEICHER_TAG, tag);
+    }
+    const aktiv = tag.wach[name];
+    if (aktiv) { aktivBildSetzen(el, name); el.dataset.z = "aktiv"; }
+    else el.dataset.z = "schlaeft";
+    el.addEventListener("pointerdown", (ev) => { ev.preventDefault(); aufwecken(name, el); });
+    reihen.appendChild(el);
+    return { name, el, fx: lage(), fy: lage() };
+  });
+  $("#leer").style.display = plaetze.length ? "none" : "block";
+  anordnen();
+  fortschritt(false);
+}
+
+// Figuren locker verteilen: Die Bühne wird in Felder geteilt (eins pro Figur),
+// jede Figur ist etwas kleiner als ihr Feld und sitzt darin an zufälliger Stelle.
+// So gibt es keine Überlappung, aber auch keine geraden Reihen oder Spalten.
+const FIGUR_ANTEIL = 0.74;   // Figurgröße im Verhältnis zum Feld (kleiner = mehr Spielraum)
+function anordnen() {
+  const n = plaetze.length; if (!n) return;
+  const b = $("#buehne"), B = b.clientWidth - 32, H = b.clientHeight - 24, verh = 1.32;
+  let beste = 0, spalten = 1;
+  for (let c = 1; c <= n; c++) {
+    const r = Math.ceil(n / c), w = Math.min(B / c, H / (r * verh));
+    if (w > beste) { beste = w; spalten = c; }
+  }
+  const zeilen = Math.ceil(n / spalten);
+  const s = Math.floor(Math.min(beste, 320) * FIGUR_ANTEIL), hoehe = s * verh;
+  document.documentElement.style.setProperty("--zelle", s + "px");
+  const reihen = $("#reihen"); reihen.style.width = B + "px"; reihen.style.height = H + "px";
+  const zeilenH = H / zeilen;
+  plaetze.forEach((p, i) => {
+    const r = Math.floor(i / spalten), k = i - r * spalten;
+    const inZeile = r < zeilen - 1 ? spalten : n - r * spalten;   // letzte Zeile ggf. weniger
+    const feldB = B / inZeile;
+    const x = k * feldB + p.fx * (feldB - s);
+    const y = r * zeilenH + p.fy * (zeilenH - hoehe);
+    p.el.style.left = x.toFixed(1) + "px";
+    p.el.style.top = y.toFixed(1) + "px";
+    p.el.style.zIndex = Math.round(y);   // weiter unten = weiter vorn
+  });
+}
+
+/* ---- Bilder absichern -----------------------------------------------------
+   Vorgeladene Bilder werden festgehalten, damit der Browser sie nicht wieder verwirft.
+   Lädt ein Aktivitätsbild trotzdem nicht: einmal neu versuchen; beim Weihnachtstier danach eine normale Aktivität
+   nehmen; als Letztes das Wach-Bild (bzw. Gähn-Bild) stehen lassen. Nie ein gebrochenes Bild zeigen. */
+const vorgeladen = [];
+function bildVorladen(pfad) { const i = new Image(); i.src = pfad; vorgeladen.push(i); }
+
+function zustandNachAktiv(el) {
+  return el.querySelector(".b-aktiv").dataset.kaputt ? (bilder.zustaende.wach ? "wach" : "gaehnt") : "aktiv";
+}
+
+function aktivBildSetzen(el, name) {
+  const img = el.querySelector(".b-aktiv");
+  delete img.dataset.kaputt;
+  let fehler = 0, ersetzt = false;
+  const laden = () => {
+    const pfad = aktivitaetBild(tag.wach[name]);
+    if (!pfad) { img.onerror(); return; }
+    img.src = fehler ? `${pfad}?neu=${fehler}` : pfad;
+  };
+  img.onerror = () => {
+    if (!tag.wach[name]) return;                             // inzwischen zurückgenommen
+    fehler++;
+    if (fehler === 1 && aktivitaetBild(tag.wach[name])) { setTimeout(laden, 400); return; }
+    if (!ersetzt && tag.wach[name] === WEIHNACHT) {          // Weihnachtstier lädt nicht: normale Aktivität nehmen
+      ersetzt = true; fehler = 0;
+      wnVergessen(name);
+      tag.wach[name] = neueAktivitaet(); schreiben(SPEICHER_TAG, tag);
+      laden(); return;
+    }
+    img.dataset.kaputt = "1";                                // aufgeben: Wach-Bild statt gebrochenem Symbol
+    if (el.dataset.z === "aktiv") el.dataset.z = zustandNachAktiv(el);
+  };
+  laden();
+}
+
+function neueAktivitaet() {
+  const alle = bilder.aktivitaeten.map((a) => a.name);
+  const vergeben = new Set(Object.values(tag.wach));
+  let frei = alle.filter((a) => !vergeben.has(a));
+  if (!frei.length) frei = alle;
+  return frei[Math.floor(Math.random() * frei.length)];
+}
+
+function aufwecken(name, el) {
+  ton.entsperren();
+  if (el.dataset.z !== "schlaeft") return;           // schon wach oder gerade am Aufwachen
+  const aktivitaet = weihnachtstierDran(name) ? WEIHNACHT : neueAktivitaet();
+  tag.wach[name] = aktivitaet; tag.reihenfolge.push(name); schreiben(SPEICHER_TAG, tag);
+  if (aktivitaet === WEIHNACHT) wnMerken(name);
+  aktivBildSetzen(el, name);
+
+  ton.spielen("gaehnen");
+  el.classList.add("neu");
+  el.dataset.z = "wackelt";
+  setTimeout(() => { if (tag.wach[name]) el.dataset.z = "gaehnt"; }, 280);
+  // Ohne Wach-Bild (z. B. Erdmännchen) bleibt das Gähnen stehen, bis die Aktivität erscheint
+  if (bilder.zustaende.wach) setTimeout(() => { if (tag.wach[name]) el.dataset.z = "wach"; }, 1100);
+  setTimeout(() => {
+    if (!tag.wach[name]) return;                       // inzwischen zurückgenommen
+    el.dataset.z = zustandNachAktiv(el); funken(el); ton.spielen("plopp"); fortschritt(true);
+    setTimeout(() => el.classList.remove("neu"), 600);
+  }, 1500);
+}
+
+function funken(el) {
+  const farben = ["#ffd34d", "#ff8fb1", "#8fdc8a", "#7cc8f2", "#ffffff"];
+  const f = el.querySelector(".figur");
+  for (let i = 0; i < 12; i++) {
+    const s = document.createElement("div"); s.className = "funke";
+    const w = (i / 12) * Math.PI * 2, d = 45 + Math.random() * 25;
+    s.style.setProperty("--dx", Math.cos(w) * d + "%"); s.style.setProperty("--dy", Math.sin(w) * d + "%");
+    s.style.background = farben[i % farben.length];
+    f.appendChild(s); setTimeout(() => s.remove(), 800);
+  }
+}
+
+let warSchonAlleWach = false;
+function fortschritt(mitFeier) {
+  const gesamt = plaetze.length;
+  const wach = plaetze.filter((p) => tag.wach[p.name]).length;
+  const p = gesamt ? wach / gesamt : 0;
+  $("#szene").style.setProperty("--p", p.toFixed(3));
+  $("#zaehler-text").textContent = thema.texte.zaehler.replace("{wach}", wach).replace("{gesamt}", gesamt);
+  $("#zaehler .fuellung").style.width = p * 100 + "%";
+  const alle = gesamt > 0 && wach === gesamt;
+  if (alle && mitFeier && !warSchonAlleWach) feiern();
+  warSchonAlleWach = alle;
+}
+
+function feiern() {
+  setTimeout(() => {
+    ton.spielen("fanfare");
+    $("#feier h1").textContent = thema.texte.alleWach;
+    $("#feier p").textContent = thema.texte.alleWachUnterzeile;
+    $("#feier").classList.add("sichtbar");
+    plaetze.forEach((p) => p.el.classList.add("feier"));
+    setTimeout(() => {
+      $("#feier").classList.remove("sichtbar");
+      plaetze.forEach((p) => p.el.classList.remove("feier"));
+    }, 5000);
+  }, 600);
+}
+
+function kopfAktualisieren() {
+  $("#gruss").textContent = einst.klassenname ? `Guten Morgen, ${einst.klassenname}!` : "Guten Morgen!";
+  $("#datum").textContent = new Date().toLocaleDateString("de-DE", { weekday: "long", day: "numeric", month: "long", year: "numeric" });
+  $("#zahnrad").classList.toggle("warnung", ordner.zustand === "erneuern");
+}
+
+/* =====================================================================
+   Einstellungen übernehmen
+   ===================================================================== */
+function einstellungenUebernehmen(neu, inOrdnerSpeichern = true) {
+  const tierGeaendert = thema && neu.tier !== einst.tier;
+  // doppelte Namen eindeutig machen (für den Tagesstand)
+  const gesehen = {};
+  neu.namen = neu.namen.map((n) => { gesehen[n] = (gesehen[n] || 0) + 1; return gesehen[n] > 1 ? `${n} (${gesehen[n]})` : n; });
+  einst = neu;
+  schreiben(SPEICHER_EINST, einst);
+  if (inOrdnerSpeichern) ordner.speichern();
+  if (tierGeaendert) { location.reload(); return; }
+  if (thema) { kopfAktualisieren(); figurenAufbauen(); }
+}
+
+/* =====================================================================
+   Zahnrad: 2 Sekunden halten
+   ===================================================================== */
+(function zahnrad() {
+  const z = $("#zahnrad"); let timer = null;
+  const stopp = () => { clearTimeout(timer); z.classList.remove("halten"); };
+  z.addEventListener("pointerdown", (e) => {
+    e.preventDefault(); z.classList.add("halten");
+    $("#hinweis-halten").classList.add("sichtbar");
+    clearTimeout(zahnrad.h); zahnrad.h = setTimeout(() => $("#hinweis-halten").classList.remove("sichtbar"), 2500);
+    timer = setTimeout(() => { stopp(); $("#hinweis-halten").classList.remove("sichtbar"); panelOeffnen(); }, 2000);
+  });
+  ["pointerup", "pointerleave", "pointercancel"].forEach((t) => z.addEventListener(t, stopp));
+})();
+document.addEventListener("contextmenu", (e) => { if (!e.target.closest("#einstellungen")) e.preventDefault(); });
+document.addEventListener("keydown", (e) => {
+  if (e.key === "Escape" && $("#einstellungen").classList.contains("offen")) panelSchliessen();
+});
+
+/* =====================================================================
+   Einstellungs-Fenster
+   ===================================================================== */
+// Tier-Auswahl füllen (unbekanntes Tier aus einstellungen.md trotzdem anzeigen)
+function tierAuswahlFuellen() {
+  const liste = THEMEN.some((t) => t.id === einst.tier) ? THEMEN : THEMEN.concat({ id: einst.tier, name: einst.tier });
+  $("#feld-tier").innerHTML = liste.map((t) => `<option value="${t.id}">${t.name}</option>`).join("");
+}
+
+function panelOeffnen() {
+  tierAuswahlFuellen();
+  $("#namen-feld").value = einst.namen.join("\n");
+  $("#feld-klasse").value = einst.klassenname;
+  $("#feld-tier").value = einst.tier;
+  document.querySelectorAll("input[name=sitzordnung]").forEach((r) => (r.checked = r.value === einst.sitzordnung));
+  $("#feld-ton").checked = einst.ton;
+  $("#feld-lautstaerke").value = einst.lautstaerke;
+  namenPruefen(); ordnerStatusZeigen();
+  $("#einstellungen").classList.add("offen");
+}
+function panelSchliessen() { $("#einstellungen").classList.remove("offen"); }
+
+function formularLesen() {
+  return Object.assign({}, einst, {
+    namen: namenAusText($("#namen-feld").value),
+    klassenname: $("#feld-klasse").value.trim(),
+    tier: $("#feld-tier").value || einst.tier,
+    sitzordnung: document.querySelector("input[name=sitzordnung]:checked")?.value || "taeglich",
+    ton: $("#feld-ton").checked,
+    lautstaerke: parseInt($("#feld-lautstaerke").value, 10),
+  });
+}
+
+function namenPruefen() {
+  const namen = namenAusText($("#namen-feld").value);
+  const doppelt = namen.filter((n, i) => namen.indexOf(n) !== i);
+  $("#namen-warnung").textContent =
+    `${namen.length} Namen` + (doppelt.length ? ` – doppelt: ${[...new Set(doppelt)].join(", ")} (bitte unterscheiden, z. B. „Leon K.“)` : "");
+  $("#namen-warnung").style.color = doppelt.length ? "#b3261e" : "";
+}
+$("#namen-feld").addEventListener("input", namenPruefen);
+
+$("#knopf-alle-schlafen").addEventListener("click", () => {
+  if (!confirm("Wirklich alle wieder schlafen legen?")) return;
+  Object.entries(tag.wach).forEach(([n, a]) => { if (a === WEIHNACHT) wnVergessen(n); });
+  tag.wach = {}; tag.reihenfolge = []; schreiben(SPEICHER_TAG, tag); figurenAufbauen();
+  panelSchliessen(); meldung("Alle schlafen wieder.");
+});
+
+// Lehrer-Kniff: Tipp auf "Guten Morgen" legt die zuletzt geweckte Figur wieder schlafen
+function letzteSchlafenLegen() {
+  const name = tag.reihenfolge.pop();
+  if (!name) return;
+  if (tag.wach[name] === WEIHNACHT) wnVergessen(name);
+  delete tag.wach[name]; schreiben(SPEICHER_TAG, tag);
+  const p = plaetze.find((x) => x.name === name);
+  if (p) { p.el.classList.remove("neu", "feier"); p.el.dataset.z = "schlaeft"; }
+  fortschritt(false);
+}
+$("#gruss-box").addEventListener("pointerdown", (e) => { e.preventDefault(); letzteSchlafenLegen(); });
+
+$("#knopf-speichern").addEventListener("click", () => { einstellungenUebernehmen(formularLesen()); panelSchliessen(); meldung(ordner.zustand === "verbunden" ? "Gespeichert (auch im Ordner)." : "Gespeichert."); });
+$("#knopf-abbrechen").addEventListener("click", panelSchliessen);
+$("#knopf-vollbild").addEventListener("click", () => {
+  if (document.fullscreenElement) document.exitFullscreen(); else document.documentElement.requestFullscreen?.();
+});
+$("#knopf-ton-test").addEventListener("click", () => {
+  const vorher = einst; einst = formularLesen(); einst.ton = true; ton.spielen("gaehnen"); einst = vorher;
+});
+
+// Namen laden/speichern als Datei
+$("#knopf-namen-laden").addEventListener("click", () => $("#datei-namen").click());
+$("#datei-namen").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const namen = namenAusText(await f.text());
+  $("#namen-feld").value = namen.join("\n"); namenPruefen(); e.target.value = "";
+  meldung(`${namen.length} Namen geladen – zum Übernehmen „Speichern“ drücken.`);
+});
+$("#knopf-namen-sichern").addEventListener("click", () => dateiHerunterladen("namensliste.md", namenMdErzeugen(namenAusText($("#namen-feld").value))));
+
+// einstellungen.md laden/speichern als Datei
+$("#knopf-md-laden").addEventListener("click", () => $("#datei-md").click());
+$("#datei-md").addEventListener("change", async (e) => {
+  const f = e.target.files[0]; if (!f) return;
+  const neu = Object.assign(formularLesen(), mdLesen(await f.text()));
+  $("#feld-klasse").value = neu.klassenname;
+  $("#feld-tier").value = neu.tier;
+  document.querySelectorAll("input[name=sitzordnung]").forEach((r) => (r.checked = r.value === neu.sitzordnung));
+  $("#feld-ton").checked = neu.ton; $("#feld-lautstaerke").value = neu.lautstaerke;
+  e.target.value = ""; meldung("Einstellungen geladen – zum Übernehmen „Speichern“ drücken.");
+});
+$("#knopf-md-sichern").addEventListener("click", () => dateiHerunterladen("einstellungen.md", mdErzeugen(formularLesen())));
+
+// Ordner
+function ordnerStatusZeigen() {
+  const s = $("#ordner-status");
+  $("#knopf-ordner").hidden = !ordner.moeglich;
+  $("#knopf-ordner").textContent = ordner.handle ? "Anderen Ordner wählen…" : "Ordner verbinden…";
+  $("#knopf-ordner-erneuern").hidden = ordner.zustand !== "erneuern";
+  $("#knopf-ordner-trennen").hidden = !ordner.handle;
+  s.className = "status";
+  if (!ordner.moeglich) {
+    s.classList.add("warn");
+    s.textContent = "Dieser Browser kann nicht direkt in einen Ordner speichern (geht nur mit Chrome oder Edge am PC). Nutze die Knöpfe zum Laden und Speichern der Dateien.";
+  } else if (ordner.zustand === "verbunden") {
+    s.classList.add("gut");
+    s.textContent = `Verbunden mit Ordner „${ordner.handle.name}“. Beim Speichern werden einstellungen.md und Namensliste/namensliste.md dort aktualisiert.`;
+  } else if (ordner.zustand === "erneuern") {
+    s.classList.add("warn");
+    s.textContent = `Der Browser braucht eine neue Erlaubnis für den Ordner „${ordner.handle.name}“. Bitte „Zugriff erneuern“ drücken.`;
+  } else {
+    s.textContent = "Kein Ordner verbunden. Tipp: den Ordner wählen, in dem diese Datei liegt.";
+  }
+}
+$("#knopf-ordner").addEventListener("click", async () => {
+  if (await ordner.verbinden()) { panelOeffnen(); meldung("Ordner verbunden."); }
+});
+$("#knopf-ordner-erneuern").addEventListener("click", async () => {
+  if (await ordner.erneuern()) { panelOeffnen(); kopfAktualisieren(); meldung("Zugriff erneuert, Dateien gelesen."); }
+});
+$("#knopf-ordner-trennen").addEventListener("click", async () => { await ordner.trennen(); ordnerStatusZeigen(); kopfAktualisieren(); });
+
+/* =====================================================================
+   Start
+   ===================================================================== */
+async function start() {
+  try {
+    await skriptLaden(`themen/${einst.tier}/thema.js`);
+    await skriptLaden(`themen/${einst.tier}/bilder.js`);
+  } catch {
+    document.body.innerHTML = `<p style="color:#fff;font:24px sans-serif;padding:40px">Themenpaket „${einst.tier}“ nicht gefunden.<br>Liegt der Ordner <b>themen/${einst.tier}</b> neben dieser Datei?</p>`;
+    return;
+  }
+  thema = window.STARTSCREEN_THEMA; bilder = window.STARTSCREEN_BILDER;
+  document.title = `${thema.mehrzahl}-Startscreen`;
+  document.querySelectorAll(".t-mehrzahl").forEach((e) => (e.textContent = thema.mehrzahl));
+
+  // Bilder vorladen, damit das Aufwachen ohne Ruckeln klappt
+  bilder.aktivitaeten.forEach((a) => bildVorladen(`themen/${thema.id}/${a.bild}`));
+  if (bilder.weihnacht && weihnachtsZeit()) bildVorladen(`themen/${thema.id}/${bilder.weihnacht}`);
+
+  szeneAufbauen();
+  ton.vorbereiten();
+  kopfAktualisieren();
+  figurenAufbauen();
+
+  await ordner.start();      // liest ggf. einstellungen.md und die Namensliste aus dem verbundenen Ordner
+  kopfAktualisieren();
+
+  window.addEventListener("resize", anordnen);
+  // Um Mitternacht (bzw. beim nächsten Blick danach) neuer Tag: alle schlafen wieder
+  setInterval(() => { if (tagPruefen()) { warSchonAlleWach = false; kopfAktualisieren(); figurenAufbauen(); } }, 30000);
+}
+start();
+</script>
+</body>
+</html>
