@@ -371,7 +371,7 @@ input[type=range] { flex: 1; min-width: 160px; height: 32px; }
     </div>
     <footer>
       <!-- Nummer und Datum zählt werkzeuge/veroeffentlichen.ps1 hoch; Schreibweise so lassen -->
-      <span id="version">Version 2.1 · 07.12.2026</span>
+      <span id="version">Version 2.2 · 08.12.2026</span>
       <button class="knopf" id="knopf-abbrechen">Abbrechen</button>
       <button class="knopf haupt" id="knopf-speichern">Speichern und schließen</button>
     </footer>
@@ -535,7 +535,8 @@ async function klassenListeHolen() {
   if (!link || !location.protocol.startsWith("http")) return;
   let paket;
   try {
-    const antwort = await fetch(`namen/${link.klasse}.txt`);
+    // immer beim Server nachfragen, sonst kommt nach einer Änderung bis zu 10 Minuten die alte Liste
+    const antwort = await fetch(`namen/${link.klasse}.txt`, { cache: "no-cache" });
     if (!antwort.ok) return;
     paket = (await antwort.text()).trim();
   } catch { return; }                       // ohne Netz bleiben die gespeicherten Namen
